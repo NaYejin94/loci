@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #1a1410;
+  --foreground: #f5ede2;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-noto);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-noto), sans-serif;
+}
+
+/* 카운터 인쇄: 62×29mm 라벨 1장만 출력.
+   display:none 으로 나머지를 완전히 접어 페이지가 늘어나지 않게 한다. */
+@media print {
+  body > :not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+  @page {
+    size: 62mm 29mm;
+    margin: 0;
+  }
 }

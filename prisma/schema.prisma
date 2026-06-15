@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// One café = one tenant. Prototype hardcodes a single row (Café Moment / 나비).
+model Cafe {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  character String // 캐릭터 이름, e.g. "나비"
+  themeKey  String   @default("default") // 주차별 테마
+  createdAt DateTime @default(now())
+
+  cards   Card[]
+  visits  Visit[]
+  coupons Coupon[]
+}
+
+// No-signup membership. `code` is the NABI-0142 the customer remembers.
+model Card {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  nickname   String? // 첫 방문 때 받은 이름 — 재방문 시 다시 안 묻기 위함
+  cafeId     String
+  cafe       Cafe     @relation(fields: [cafeId], references: [id])
+  stamps     Int      @default(0)
+  visitCount Int      @default(1)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  visits  Visit[]
+  coupons Coupon[]
+}
+
+// One row per QR scan. Powers the whole funnel + dashboard.
+model Visit {
+  id          String   @id @default(cuid())
+  cafeId      String
+  cafe        Cafe     @relation(fields: [cafeId], references: [id])
+  cardId      String?
+  card        Card?    @relation(fields: [cardId], references: [id])
+  stepReached String   @default("scanned") // scanned | mode | need | worry | result | completed
+  mode        String?
+  need        String?
+  worry       String?
+  cupName     String?
+  nabiLine    String?
+  couponCode  String?
+  cardIsNew      Boolean   @default(false) // 이 방문에서 새 나비 카드가 생겼는지
+  labelPrintedAt DateTime? // 카운터에서 라벨을 출력한 시각
+  shared      Boolean  @default(false)
+  rating      Int? // 1-tap delight rating
+  feedback    String?
+  createdAt   DateTime @default(now())
+}
+
+model Coupon {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  cafeId     String
+  cafe       Cafe      @relation(fields: [cafeId], references: [id])
+  cardId     String?
+  card       Card?     @relation(fields: [cardId], references: [id])
+  label      String // "브라우니 10% 할인"
+  issuedAt   DateTime  @default(now())
+  redeemedAt DateTime?
+}
