@@ -28,6 +28,183 @@ type Result = {
 };
 
 const FLOW_STEPS: Step[] = ["drink", "mode", "need", "worry"];
+
+/* ── 발바닥 모양 canvas helper ── */
+function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, alpha: number) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#78716c";
+  // 중앙 패드
+  ctx.beginPath(); ctx.ellipse(x, y, size * 0.55, size * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+  // 작은 발가락 4개
+  const toes = [[-0.55, -0.72], [0, -0.88], [0.55, -0.72], [0.8, -0.3]];
+  for (const [dx, dy] of toes) {
+    ctx.beginPath();
+    ctx.ellipse(x + dx * size * 0.6, y + dy * size * 0.55, size * 0.28, size * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ── 점선 helper ── */
+function dashedLine(ctx: CanvasRenderingContext2D, x1: number, y: number, x2: number) {
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = "#c9a96e";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  ctx.restore();
+}
+
+/* ── 텍스트 줄바꿈 helper ── */
+function fillWrappedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lineH: number) {
+  const chars = text.split("");
+  let line = "";
+  let curY = y;
+  for (const ch of chars) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, curY); line = ch; curY += lineH;
+    } else { line = test; }
+  }
+  if (line) ctx.fillText(line, x, curY);
+  return curY;
+}
+
+/* ── 컵 카드 Canvas 이미지 생성 (Nabi's Word Card 스타일) ── */
+async function drawCardCanvas(
+  result: { cupName: string; nabiLine: string; card: { code: string } },
+  _todaysCupLabel: string,
+  _nabiSaysLabel: string,
+  _cafeName: string,
+  catSrc = "/nabi_avatar.svg",
+): Promise<string> {
+  const W = 560, SCALE = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SCALE;
+  canvas.height = 1000 * SCALE;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(SCALE, SCALE);
+
+  const BG = "#FAF6EE";
+  const BROWN = "#92400e";
+  const PAD = 44;
+  let y = 0;
+
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, 1000);
+
+  // ── 아크 헤더 (근사 표현) ──
+  y = 42;
+  ctx.fillStyle = BROWN;
+  ctx.font = "800 16px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("✦  Nabi's Word Card  ✦", W / 2, y);
+  y += 22;
+
+  // 원형 고양이 이미지
+  const R = 70;
+  const cx = W / 2, cy = y + R;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = "#fff8f0"; ctx.fill();
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = rej;
+      i.src = catSrc;
+    });
+    ctx.drawImage(img, cx - R + 4, cy - R + 4, (R - 4) * 2, (R - 4) * 2);
+  } catch {
+    try {
+      const fallback = await new Promise<HTMLImageElement>((res, rej) => {
+        const i = new Image(); i.onload = () => res(i); i.onerror = rej;
+        i.src = "/nabi_avatar.svg";
+      });
+      ctx.drawImage(fallback, cx - R + 4, cy - R + 4, (R - 4) * 2, (R - 4) * 2);
+    } catch { /* ignore */ }
+  }
+  ctx.restore();
+  ctx.strokeStyle = BROWN; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  y = cy + R + 18;
+
+  // 장식 별
+  ctx.fillStyle = "#b45309";
+  ctx.font = "14px sans-serif";
+  ctx.fillText("✦  ✦  ✦", W / 2, y);
+  y += 24;
+
+  dashedLine(ctx, PAD, y, W - PAD);
+  y += 34;
+
+  // ── 컵 이름 ──
+  ctx.fillStyle = "#1c1917";
+  ctx.font = `900 42px 'YoonChoWooSan', 'Noto Sans KR', sans-serif`;
+  ctx.textAlign = "center";
+
+  const nameLines: string[] = [];
+  let nameLine = "";
+  for (const ch of result.cupName.split("")) {
+    const test = nameLine + ch;
+    if (ctx.measureText(test).width > W - PAD * 2 && nameLine) {
+      nameLines.push(nameLine); nameLine = ch;
+    } else { nameLine = test; }
+  }
+  if (nameLine) nameLines.push(nameLine);
+  nameLines.forEach((line, i) => ctx.fillText(line, W / 2, y + i * 52));
+  y += nameLines.length * 52 + 24;
+
+  dashedLine(ctx, PAD, y, W - PAD);
+  y += 28;
+
+  // ── 나비 한마디 ──
+  ctx.fillStyle = "#57534e";
+  ctx.font = `italic 19px 'Noto Sans KR', sans-serif`;
+  const nabiText = `"${result.nabiLine}"`;
+  const nabiLines: string[] = [];
+  let nabiCur = "";
+  for (const ch of nabiText.split("")) {
+    const test = nabiCur + ch;
+    if (ctx.measureText(test).width > W - PAD * 2 && nabiCur) {
+      nabiLines.push(nabiCur); nabiCur = ch;
+    } else { nabiCur = test; }
+  }
+  if (nabiCur) nabiLines.push(nabiCur);
+  nabiLines.forEach((line, i) => ctx.fillText(line, W / 2, y + i * 30));
+  y += nabiLines.length * 30 + 28;
+
+  dashedLine(ctx, PAD, y, W - PAD);
+  y += 28;
+
+  // ── 카드 정보 ──
+  ctx.fillStyle = "#a8a29e";
+  ctx.font = "11px sans-serif";
+  ctx.letterSpacing = "2px";
+  ctx.fillText("NABI Card membership", W / 2, y);
+  ctx.letterSpacing = "0px";
+  y += 24;
+  ctx.fillStyle = "#78716c";
+  ctx.font = "bold 20px monospace";
+  ctx.fillText(result.card.code, W / 2, y);
+  y += 32;
+
+  dashedLine(ctx, PAD, y, W - PAD);
+  y += 28;
+
+  // 발바닥 행
+  ctx.font = "28px sans-serif";
+  ctx.fillText("🐾  🐾  🐾  🐾  🐾", W / 2, y);
+  y += 42;
+
+  // crop
+  const finalCanvas = document.createElement("canvas");
+  finalCanvas.width = W * SCALE;
+  finalCanvas.height = y * SCALE;
+  const fCtx = finalCanvas.getContext("2d")!;
+  fCtx.drawImage(canvas, 0, 0, W * SCALE, y * SCALE, 0, 0, W * SCALE, y * SCALE);
+
+  return finalCanvas.toDataURL("image/png");
+}
 const INTRO_HEADER = "골골골... 안녕! 🐾";
 const INTRO_HEADER_CHARS = Array.from(INTRO_HEADER);
 
@@ -678,6 +855,7 @@ export default function NabiPage() {
           visitId={visitId!}
           nickname={nickname}
           result={result}
+          need={need}
         />
       )}
 
@@ -745,23 +923,37 @@ function RecallView({
   );
 }
 
+/* need → 고양이 이미지 매핑 (이미지 파일 추가 시 자동 반영) */
+const CAT_BY_NEED: Record<string, string> = {
+  idea: "/cat_idea.png",
+  energy: "/cat_energy.png",
+  calm: "/cat_calm.png",
+  cheer: "/cat_cheer.png",
+};
+
 /* ── 결과 화면 ── */
 function ResultView({
   s,
   visitId,
   nickname,
   result,
+  need,
 }: {
   s: Strings;
   visitId: string;
   nickname: string;
   result: Result;
+  need: string;
 }) {
   const [shared, setShared] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [rating, setRating] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
+  const [cardRevealed, setCardRevealed] = useState(false);
   const [fb, setFb] = useState("");
   const [sent, setSent] = useState(false);
+  const cupCardRef = useRef<HTMLDivElement>(null);
+  const catImgSrc = CAT_BY_NEED[need] ?? "/nabi_avatar.svg";
 
   const feedback = (data: Record<string, unknown>) =>
     fetch("/api/feedback", {
@@ -771,13 +963,43 @@ function ResultView({
     });
 
   async function share() {
-    setShared(true);
-    feedback({ shared: true });
+    if (sharing) return;
+    setSharing(true);
     try {
-      if (navigator.share)
-        await navigator.share({ text: s.shareText(result.cupName) });
-    } catch {
-      /* 취소 무시 */
+      const dataUrl = await drawCardCanvas(result, s.todaysCup, s.nabiSays, s.cafeName, catImgSrc);
+      const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+
+      if (isMobile && navigator.canShare) {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], "nabi-cup.png", { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: s.shareText(result.cupName) });
+        }
+      } else {
+        // Blob URL로 새 탭 열기 (Chrome data: URL 보안 정책 우회)
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, "_blank");
+        if (!win) {
+          // 팝업 차단 시 다운로드로 fallback
+          const a = document.createElement("a");
+          a.href = blobUrl;
+          a.download = "nabi-cup.png";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      }
+
+      setShared(true);
+      feedback({ shared: true });
+      setSharing(false);
+    } catch (e) {
+      console.error("[share] html2canvas error:", e);
+      setSharing(false);
     }
   }
 
@@ -792,81 +1014,218 @@ function ResultView({
         </div>
       </div>
 
-      {/* 컵 카드 — 스크린샷용 히어로 */}
-      <div className="relative overflow-hidden rounded-3xl bg-white shadow-xl border border-stone-100">
-        {/* 배경 발바닥 SVG 워터마크 */}
-        <div className="pointer-events-none absolute inset-0 select-none">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/paw.svg" alt="" style={{ position: "absolute", top: "2%",  right: "6%",  width: 80, opacity: 0.07, transform: "rotate(18deg)"  }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/paw.svg" alt="" style={{ position: "absolute", top: "30%", left: "3%",  width: 64, opacity: 0.05, transform: "rotate(-22deg)" }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/paw.svg" alt="" style={{ position: "absolute", top: "55%", right: "30%", width: 56, opacity: 0.05, transform: "rotate(40deg)"  }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/paw.svg" alt="" style={{ position: "absolute", top: "70%", left: "20%", width: 70, opacity: 0.04, transform: "rotate(-10deg)" }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/paw.svg" alt="" style={{ position: "absolute", top: "15%", left: "35%", width: 48, opacity: 0.04, transform: "rotate(55deg)"  }} />
+      {/* 컵 카드 — 타로 뽑기 → Nabi's Word Card */}
+      <div
+        style={{ perspective: "1200px", cursor: cardRevealed ? "default" : "pointer" }}
+        onClick={() => !cardRevealed && setCardRevealed(true)}
+      >
+        <div style={{
+          transformStyle: "preserve-3d",
+          transition: "transform 0.9s cubic-bezier(0.4,0,0.2,1)",
+          transform: cardRevealed ? "rotateY(0deg)" : "rotateY(180deg)",
+          position: "relative",
+        }}>
+        {/* ── 앞면 ── */}
+        <div
+          ref={cupCardRef}
+          style={{
+            background: "#FAF6EE",
+            border: "1.5px solid #e0d4bc",
+            borderRadius: "22px",
+            overflow: "hidden",
+            boxShadow: "0 8px 32px rgba(120,80,20,0.15)",
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+          }}
+        >
+        {/* 아크 헤더 */}
+        <div style={{ textAlign: "center", paddingTop: "20px" }}>
+          <svg viewBox="0 0 300 50" width="260" height="42" style={{ display: "block", margin: "0 auto", overflow: "visible" }}>
+            <defs>
+              <path id="card-arc" d="M 18,45 Q 150,6 282,45" />
+            </defs>
+            <text fontSize="15" fill="#92400e" fontWeight="800" fontFamily="'Noto Sans KR', sans-serif" letterSpacing="1.5">
+              <textPath href="#card-arc" startOffset="50%" textAnchor="middle">
+                ✦  Nabi&apos;s Word Card  ✦
+              </textPath>
+            </text>
+          </svg>
         </div>
 
-        {/* 컨텐츠 */}
-        <div className="relative p-6 pb-5">
-          {/* 헤더 */}
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-xs text-stone-300">{result.card.code}</span>
+        {/* 원형 고양이 이미지 + 장식 */}
+        <div style={{ position: "relative", width: "230px", margin: "0 auto 6px", padding: "18px 0 16px" }}>
+          {/* 상단 좌 */}
+          <span style={{ position: "absolute", top: 0, left: 4, fontSize: 28, transform: "rotate(-22deg)", display: "block", lineHeight: 1 }}>☕</span>
+          <span style={{ position: "absolute", top: 8, left: 44, fontSize: 16, color: "#b45309", display: "block" }}>✦</span>
+          <span style={{ position: "absolute", top: 2, left: 30, fontSize: 13, color: "#c9a96e", display: "block" }}>✧</span>
+          {/* 상단 우 */}
+          <span style={{ position: "absolute", top: 0, right: 6, fontSize: 26, transform: "rotate(12deg)", display: "block", lineHeight: 1 }}>🫘</span>
+          <span style={{ position: "absolute", top: 10, right: 42, fontSize: 22, color: "#b45309", display: "block" }}>✦</span>
+          <span style={{ position: "absolute", top: 4, right: 32, fontSize: 12, color: "#c9a96e", display: "block" }}>✧</span>
+          {/* 중간 좌우 */}
+          <span style={{ position: "absolute", top: "38%", left: -4, fontSize: 22, transform: "rotate(-15deg)", display: "block" }}>🫘</span>
+          <span style={{ position: "absolute", top: "55%", left: 8, fontSize: 14, color: "#b45309", display: "block" }}>✦</span>
+          <span style={{ position: "absolute", top: "42%", right: -2, fontSize: 20, color: "#b45309", display: "block" }}>✦</span>
+          <span style={{ position: "absolute", top: "62%", right: 10, fontSize: 13, color: "#c9a96e", display: "block" }}>✧</span>
+          {/* 하단 */}
+          <span style={{ position: "absolute", bottom: 2, left: 8, fontSize: 26, display: "block", lineHeight: 1 }}>🐾</span>
+          <span style={{ position: "absolute", bottom: 6, left: 46, fontSize: 15, color: "#b45309", display: "block" }}>✦</span>
+          <span style={{ position: "absolute", bottom: 0, right: 10, fontSize: 24, display: "block", lineHeight: 1 }}>🐾</span>
+          <span style={{ position: "absolute", bottom: 8, right: 46, fontSize: 14, color: "#c9a96e", display: "block" }}>✧</span>
+
+          <div style={{
+            width: 148, height: 148,
+            borderRadius: "50%",
+            border: "3px solid #92400e",
+            margin: "0 auto",
+            overflow: "hidden",
+            background: "#fff8f0",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={catImgSrc}
+              alt="나비"
+              onError={(e) => { e.currentTarget.src = "/nabi_avatar.svg"; }}
+              style={{ width: 136, height: 136, objectFit: "contain" }}
+            />
           </div>
+        </div>
 
-          {/* 컵 이름 */}
-          <div className="mt-6">
-            <p className="text-[10px] font-bold tracking-[0.2em] text-amber-500 uppercase">{s.todaysCup}</p>
-            <h1
-              className="mt-2 text-stone-900 leading-tight"
-              style={{ fontFamily: "'YoonChoWooSan', sans-serif", fontSize: "2.2rem", fontWeight: 900, WebkitTextStroke: "0.5px #1c1917" }}
-            >
-              {result.cupName}
-            </h1>
-          </div>
+        {/* 별 장식 행 */}
+        <div style={{ textAlign: "center", fontSize: "14px", letterSpacing: "10px", color: "#b45309", marginBottom: "14px" }}>
+          ✦ ✦ ✦ ✦ ✦
+        </div>
 
-          {/* 구분 */}
-          <div className="mt-4 h-px bg-stone-100" />
+        {/* 구분선 */}
+        <div style={{ borderTop: "1.5px dashed #c9a96e", margin: "0 22px" }} />
 
-          {/* 나비 한마디 */}
-          <div className="mt-4 pr-4">
-            <p className="text-[10px] font-bold tracking-[0.2em] text-stone-400 uppercase">{s.nabiSays}</p>
-            <p
-              className="mt-2 text-stone-600 leading-relaxed"
-              style={{ fontFamily: "'YoonChoWooSan', sans-serif", fontSize: "1rem", fontWeight: 700 }}
-            >
-              "{result.nabiLine}"
+        {/* 컵 이름 */}
+        <div style={{ padding: "18px 28px 14px", textAlign: "center" }}>
+          <h1 style={{
+            fontFamily: "'YoonChoWooSan', 'Noto Sans KR', sans-serif",
+            fontSize: "clamp(1.25rem, 5vw, 1.65rem)",
+            fontWeight: 900,
+            color: "#1c1917",
+            lineHeight: 1.3,
+            margin: 0,
+          }}>
+            {result.cupName}
+          </h1>
+          {result.drinkLabel && (
+            <p style={{ fontSize: "11px", color: "#b45309", fontWeight: 700, letterSpacing: "0.2em", marginTop: "8px", textTransform: "uppercase" }}>
+              {result.drinkLabel}
             </p>
-          </div>
-
-          {/* 쿠폰 */}
-          <div className="mt-5 mb-16 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-stone-900">
-            🎟 {result.coupon.label}
-          </div>
+          )}
         </div>
 
-        {/* 나비 — 카드 우하단 */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/cat_card.svg"
-          alt="나비"
-          className="w-130 h-96"
+        {/* 구분선 */}
+        <div style={{ borderTop: "1.5px dashed #c9a96e", margin: "0 22px" }} />
+
+        {/* 나비 한마디 */}
+        <div style={{ padding: "16px 30px", textAlign: "center" }}>
+          <p style={{ fontSize: "0.875rem", color: "#57534e", lineHeight: 1.8, fontStyle: "italic" }}>
+            &ldquo;{result.nabiLine}&rdquo;
+          </p>
+        </div>
+
+        {/* 구분선 */}
+        <div style={{ borderTop: "1.5px dashed #c9a96e", margin: "0 22px" }} />
+
+        {/* 카드 정보 */}
+        <div style={{ padding: "14px 24px 12px", textAlign: "center" }}>
+          <p style={{ fontSize: "9.5px", color: "#a8a29e", letterSpacing: "0.18em", fontWeight: 600, textTransform: "uppercase", margin: 0 }}>
+            NABI Card membership
+          </p>
+          <p style={{ fontFamily: "monospace", fontSize: "16px", fontWeight: 700, color: "#78716c", marginTop: "5px", letterSpacing: "0.08em" }}>
+            {result.card.code}
+          </p>
+        </div>
+
+        {/* 발바닥 행 */}
+        <div style={{
+          borderTop: "1.5px dashed #c9a96e",
+          textAlign: "center",
+          padding: "13px 0 17px",
+          fontSize: "20px",
+          letterSpacing: "6px",
+          color: "#b45309",
+        }}>
+          🐾🐾🐾🐾🐾
+        </div>
+        </div>
+
+        {/* ── 뒷면 — 타로 스타일 ── */}
+        <div
           style={{
             position: "absolute",
-            bottom: -110,
-            right: -100,
-            objectFit: "contain",
+            inset: 0,
+            minHeight: "440px",
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(180deg)",
+            borderRadius: "22px",
+            background: "linear-gradient(160deg, #2d0e03 0%, #5b1f08 50%, #8b3a10 100%)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
           }}
-        />
+        >
+          {/* 마름모 배경 패턴 */}
+          <div style={{
+            position: "absolute", inset: 0,
+            backgroundImage: "repeating-linear-gradient(45deg, rgba(201,169,110,0.07) 0, rgba(201,169,110,0.07) 1px, transparent 0, transparent 50%), repeating-linear-gradient(-45deg, rgba(201,169,110,0.07) 0, rgba(201,169,110,0.07) 1px, transparent 0, transparent 50%)",
+            backgroundSize: "28px 28px",
+          }} />
+
+          {/* 이중 보더 프레임 */}
+          <div style={{ position: "absolute", inset: 10, border: "1.5px solid rgba(201,169,110,0.4)", borderRadius: "14px", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", inset: 16, border: "0.5px solid rgba(201,169,110,0.2)", borderRadius: "10px", pointerEvents: "none" }} />
+
+          {/* 코너 별 장식 */}
+          {(["20px 0 0 20px","20px 20px 0 0","0 0 20px 20px","0 20px 20px 0"] as const).map((r, i) => (
+            <span key={i} style={{ position: "absolute", fontSize: 16, color: "rgba(201,169,110,0.35)", top: i < 2 ? 24 : "auto", bottom: i >= 2 ? 24 : "auto", left: i % 2 === 0 ? 28 : "auto", right: i % 2 === 1 ? 28 : "auto" }}>✦</span>
+          ))}
+
+          {/* 중앙 엠블럼 */}
+          <div style={{
+            width: 110, height: 110,
+            borderRadius: "50%",
+            border: "2px solid rgba(201,169,110,0.5)",
+            background: "rgba(0,0,0,0.35)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            marginBottom: "20px",
+            boxShadow: "0 0 32px rgba(201,169,110,0.12), inset 0 0 24px rgba(0,0,0,0.3)",
+          }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/nabi_avatar.svg" alt="나비" style={{ width: 88, height: 88, objectFit: "contain", opacity: 0.85 }} />
+          </div>
+
+          {/* 카드 이름 + 별 */}
+          <p style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.3em", color: "rgba(201,169,110,0.9)", textTransform: "uppercase", marginBottom: "12px" }}>
+            Nabi&apos;s Word Card
+          </p>
+          <p style={{ fontSize: "18px", letterSpacing: "8px", color: "rgba(201,169,110,0.4)" }}>✦ ✦ ✦</p>
+
+          {/* 탭 힌트 */}
+          <p className="animate-pulse" style={{ position: "absolute", bottom: "22px", fontSize: "11px", color: "rgba(201,169,110,0.6)", letterSpacing: "0.18em", fontWeight: 600 }}>
+            탭해서 카드 뽑기
+          </p>
+        </div>
+
+        </div>
       </div>
 
+      {cardRevealed && (<>
       {/* 공유 버튼 */}
       <button
         onClick={share}
-        className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 active:scale-95 hover:bg-amber-300 transition"
+        disabled={sharing}
+        className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 active:scale-95 hover:bg-amber-300 transition disabled:opacity-60"
       >
-        {shared ? s.shared : s.share}
+        {sharing ? "이미지 준비 중..." : shared ? s.shared : s.share}
       </button>
 
       {/* 섹션 구분 */}
@@ -1018,6 +1377,7 @@ function ResultView({
       ) : (
         <p className="text-center text-sm text-stone-500 pb-2">{s.thanks(nickname)}</p>
       )}
+      </>)}
     </div>
   );
 }
