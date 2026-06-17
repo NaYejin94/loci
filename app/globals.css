@@ -1,8 +1,25 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'YoonChoWooSan';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408@1.0/YoonChildfundkoreaManSeh.woff2') format('woff2');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nabi-bob {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-10px); }
+}
+
 :root {
-  --background: #1a1410;
-  --foreground: #f5ede2;
+  --background: #F5EDD8;
+  --foreground: #292524;
 }
 
 @theme inline {

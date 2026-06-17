@@ -31,6 +31,7 @@ export type Strings = {
   generating: string;
 
   // result
+  resultIntro: string;
   todaysCup: string;
   nabiSays: string;
   share: string;
@@ -74,6 +75,9 @@ export type Strings = {
   modes: Record<string, string>;
   needs: Record<string, string>;
   drinks: Record<string, string>;
+  drinkReply: Record<string, string>;
+  modeReply: Record<string, string>;
+  needReply: Record<string, string>;
   flavor: Record<string, string>;
   needLine: Record<string, string>;
   coupon: string;
@@ -88,9 +92,9 @@ export const STRINGS: Record<Lang, Strings> = {
     character: "나비",
     brandTitle: ["까망 고양이 나비의", "한 잔"],
     landingBody: [
-      "이 카페에는 까망 고양이 나비가 살고 있어요.",
-      "주문하고 기다리는 동안,",
-      "나비에게 오늘의 한 잔을 받아보세요.",
+      "나는 여기 사는 까망 고양이 나비야.",
+      "기다리는 그 잠깐,",
+      "네 이름이 붙은 커피 한 잔, 내가 만들어줄게.",
     ],
     meetNabi: "나비 만나기",
     counterLink: "카운터 화면",
@@ -109,10 +113,11 @@ export const STRINGS: Record<Lang, Strings> = {
     modePrompt: (n) => `${n}, 반갑다냥. 지금 너는 어떤 모드야?`,
     needPrompt: "그럼 오늘 너에게 제일 필요한 건 뭐야?",
     worryPrompt: "마지막으로, 지금 고민을 한 줄로만 적어줘. 길게 안 써도 돼.",
-    worryPlaceholder: "예: 공모전 기획서 아이디어가 안 나와",
+    worryPlaceholder: "나비한테만 얘기해. 짧아도 돼.",
     askNabi: "나비에게 한 잔 부탁하기",
     generating: "나비가 오늘의 한 잔을 짓는 중...",
 
+    resultIntro: "짜잔! 완성됐어. 오늘의 한 잔이야 🐾",
     todaysCup: "오늘의 한 잔",
     nabiSays: "나비의 한마디",
     share: "자랑하기 / 공유하기",
@@ -165,6 +170,25 @@ export const STRINGS: Record<Lang, Strings> = {
       cheer: "한 줄의 응원",
     },
     drinks: { americano: "아메리카노", latte: "라떼", tea: "차", etc: "그 외" },
+    drinkReply: {
+      americano: "오늘은 아메리카노 마실 거야",
+      latte: "라떼로 할게",
+      tea: "오늘은 차 마실 거야",
+      etc: "다른 거 마실 거야",
+    },
+    modeReply: {
+      focus: "집중해야 할 것 같아",
+      refresh: "기분전환이 필요해",
+      deadline: "마감이 코앞이야...",
+      chat: "오늘은 수다 떨고 싶어",
+      rest: "그냥 좀 쉬고 싶어",
+    },
+    needReply: {
+      idea: "아이디어가 필요해",
+      energy: "에너지가 필요해",
+      calm: "마음이 좀 잠잠해졌으면 해",
+      cheer: "응원 한 마디가 필요해",
+    },
     flavor: {
       focus: "집중",
       refresh: "기분전환",
@@ -187,9 +211,9 @@ export const STRINGS: Record<Lang, Strings> = {
     character: "Nabi",
     brandTitle: ["Black Cat Nabi's", "One Cup"],
     landingBody: [
-      "A black cat named Nabi lives in this café.",
-      "While you order and wait,",
-      "let Nabi pour you today's one cup.",
+      "I'm Nabi, the black cat who lives here.",
+      "while you wait —",
+      "let me name today's cup just for you.",
     ],
     meetNabi: "Meet Nabi",
     counterLink: "Counter screen",
@@ -208,10 +232,11 @@ export const STRINGS: Record<Lang, Strings> = {
     modePrompt: (n) => `Nice to meet you, ${n}, meow. What mode are you in right now?`,
     needPrompt: "So what do you need most today?",
     worryPrompt: "Last thing — tell me your worry in one line. You don't have to write a lot.",
-    worryPlaceholder: "e.g. I can't think of an idea for my competition proposal",
+    worryPlaceholder: "Tell Nabi. Even one line is fine.",
     askNabi: "Ask Nabi for a cup",
     generating: "Nabi is naming today's cup...",
 
+    resultIntro: "Ta-da! It's done. Here's your cup today 🐾",
     todaysCup: "Today's one cup",
     nabiSays: "A word from Nabi",
     share: "Show it off / Share",
@@ -264,6 +289,25 @@ export const STRINGS: Record<Lang, Strings> = {
       cheer: "A line of encouragement",
     },
     drinks: { americano: "Americano", latte: "Latte", tea: "Tea", etc: "Other" },
+    drinkReply: {
+      americano: "I'll have an americano today",
+      latte: "A latte sounds good",
+      tea: "Tea for me today",
+      etc: "Something else for me",
+    },
+    modeReply: {
+      focus: "I need to focus",
+      refresh: "I need a refresh",
+      deadline: "Deadline mode...",
+      chat: "Feeling chatty today",
+      rest: "I just want to rest",
+    },
+    needReply: {
+      idea: "I need some ideas",
+      energy: "I need energy",
+      calm: "I need a calm mind",
+      cheer: "I could use some encouragement",
+    },
     flavor: {
       focus: "Focus",
       refresh: "Refresh",
