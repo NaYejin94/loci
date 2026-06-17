@@ -1,5 +1,5 @@
-# Production stack for the OCI micro: app + local Postgres. App on port 80.
-# Image `loci:latest` is built on WSL and `docker load`-ed onto the box.
+# Production stack for the VPS: app + local Postgres.
+# App binds to loopback only — Cloudflare Tunnel (cloudflared) fronts it publicly.
 services:
   db:
     image: postgres:17-alpine
@@ -28,7 +28,7 @@ services:
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       NODE_ENV: "production"
     ports:
-      - "80:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:
