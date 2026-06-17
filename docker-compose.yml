@@ -1,0 +1,23 @@
+# Local Postgres for loci. Replaces flaky Neon free tier.
+# `docker compose up -d db` then `pnpm prisma db push`.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: loci-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loci
+      POSTGRES_PASSWORD: loci
+      POSTGRES_DB: loci
+    ports:
+      - "5432:5432"
+    volumes:
+      - loci-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loci -d loci"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  loci-pgdata:
