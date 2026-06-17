@@ -70,6 +70,8 @@ export type Strings = {
   recentCups: string;
   none: string;
   loading: string;
+  errorTitle: string;
+  errorRetry: string;
 
   // data
   modes: Record<string, string>;
@@ -155,6 +157,8 @@ export const STRINGS: Record<Lang, Strings> = {
     recentCups: "최근 지어준 한 잔",
     none: "아직 없어요",
     loading: "불러오는 중...",
+    errorTitle: "골골... 잠깐 길을 잃었다냥. 다시 해볼래?",
+    errorRetry: "다시 시도",
 
     modes: {
       focus: "집중 모드",
@@ -274,6 +278,8 @@ export const STRINGS: Record<Lang, Strings> = {
     recentCups: "Recently named cups",
     none: "Nothing yet",
     loading: "Loading...",
+    errorTitle: "Purr... I lost my way for a second. Try again?",
+    errorRetry: "Try again",
 
     modes: {
       focus: "Focus mode",

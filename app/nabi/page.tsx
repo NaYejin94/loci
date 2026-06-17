@@ -14,7 +14,8 @@ type Step =
   | "need"
   | "worry"
   | "generating"
-  | "result";
+  | "result"
+  | "error";
 
 type AnimPhase = "peek" | "rising" | "done";
 
@@ -240,11 +241,15 @@ export default function NabiPage() {
     if (started.current) return;
     started.current = true;
     fetch("/api/visit", { method: "POST" })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("visit failed");
+        return r.json();
+      })
       .then((d) => {
         setVisitId(d.visitId);
         setApiReady(true);
-      });
+      })
+      .catch(() => setStep("error"));
   }, []);
 
   const toggleMute = () => {
@@ -317,23 +322,28 @@ export default function NabiPage() {
   async function submit() {
     setStep("generating");
     patch({ worry, stepReached: "worry" });
-    const r = await fetch("/api/result", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        visitId,
-        nickname,
-        drink,
-        mode,
-        need,
-        worry,
-        cardCode,
-        lang,
-      }),
-    });
-    const d: Result = await r.json();
-    setResult(d);
-    setStep("result");
+    try {
+      const r = await fetch("/api/result", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          visitId,
+          nickname,
+          drink,
+          mode,
+          need,
+          worry,
+          cardCode,
+          lang,
+        }),
+      });
+      if (!r.ok) throw new Error("result failed");
+      const d: Result = await r.json();
+      setResult(d);
+      setStep("result");
+    } catch {
+      setStep("error");
+    }
   }
 
   return (
@@ -642,6 +652,22 @@ export default function NabiPage() {
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {step === "error" && (
+        <div
+          className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-8 text-center"
+          style={{ backgroundColor: "#F5EDD8" }}
+        >
+          <NabiImg src="/cat_peek.gif" size={120} />
+          <p className="text-stone-600 text-base font-medium">{s.errorTitle}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-2xl bg-stone-800 px-8 py-4 font-bold text-white transition active:scale-95"
+          >
+            {s.errorRetry}
+          </button>
         </div>
       )}
 
