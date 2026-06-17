@@ -16,24 +16,69 @@ export default function CupLabel({
 }) {
   return (
     <div
-      className="print-label box-border flex flex-col justify-between bg-white text-black"
-      style={{ width: "62mm", height: "29mm", padding: "2mm 2.5mm" }}
+      className="print-label box-border flex bg-white text-black overflow-hidden"
+      style={{ width: "62mm", height: "29mm" }}
     >
-      <div className="flex items-center justify-between" style={{ fontSize: "6pt" }}>
-        <span className="font-bold tracking-tight">🐈‍⬛ {cafeName} · {character}</span>
-        {cardCode && <span className="font-mono">{cardCode}</span>}
-      </div>
-      <div className="font-black leading-tight" style={{ fontSize: "10.5pt" }}>
-        {cupName}
-      </div>
-      <div className="leading-snug" style={{ fontSize: "6.5pt" }}>
-        “{nabiLine}”
-      </div>
+      {/* 왼쪽 세로 다크 스트립 */}
       <div
-        className="self-start rounded-sm border border-black px-1 font-bold"
-        style={{ fontSize: "6pt" }}
+        style={{
+          width: "5mm",
+          background: "#1c1917",
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
-        🎟 {coupon}
+        <span style={{ fontSize: "7pt", color: "#d6d3d1", writingMode: "vertical-rl", letterSpacing: "0.05em", fontWeight: 700 }}>
+          {character}
+        </span>
+      </div>
+
+      {/* 메인 콘텐츠 */}
+      <div
+        className="flex flex-col justify-between flex-1"
+        style={{ padding: "1.8mm 2mm 1.8mm 2.5mm" }}
+      >
+        {/* 상단: 카페명 + 카드코드 */}
+        <div className="flex items-center justify-between" style={{ fontSize: "5.5pt", lineHeight: 1 }}>
+          <span className="font-bold tracking-tight">🐈‍⬛ {cafeName}</span>
+          {cardCode && (
+            <span className="font-mono" style={{ opacity: 0.45 }}>{cardCode}</span>
+          )}
+        </div>
+
+        {/* 컵 이름 */}
+        <div
+          style={{
+            fontFamily: "'YoonChoWooSan', sans-serif",
+            fontSize: "11pt",
+            fontWeight: 900,
+            lineHeight: 1.1,
+            WebkitTextStroke: "0.3px #1c1917",
+          }}
+        >
+          {cupName}
+        </div>
+
+        {/* 하단: 나비 한마디 + 쿠폰 */}
+        <div className="flex items-end justify-between gap-2">
+          <div style={{ fontSize: "5.5pt", lineHeight: 1.3, flex: 1, color: "#57534e" }}>
+            "{nabiLine}"
+          </div>
+          <div
+            className="shrink-0 font-bold"
+            style={{
+              fontSize: "5pt",
+              border: "0.8px solid #1c1917",
+              borderRadius: "2px",
+              padding: "0.5mm 1mm",
+              whiteSpace: "nowrap",
+            }}
+          >
+            🎟 {coupon}
+          </div>
+        </div>
       </div>
     </div>
   );
