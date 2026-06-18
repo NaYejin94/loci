@@ -88,6 +88,8 @@ export async function POST(req: NextRequest) {
         stepReached: "result",
         mode,
         need,
+        drink: drink ?? null, // 재방문 "늘 마시던 것" 감지용
+        themeKey: cafe.themeKey, // 그날 시즌 스냅샷
         worry: worry ?? null,
         cupName: cup.cupName,
         nabiLine: cup.nabiLine,

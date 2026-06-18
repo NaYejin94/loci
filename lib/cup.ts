@@ -1,7 +1,7 @@
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
 import { type CupInput } from "./flow";
 import { t, type Lang } from "./i18n";
 import type { Persona } from "./personas/types";
+import { generateJson, hasGeminiKey, SchemaType, type ResponseSchema } from "./gemini";
 
 export type Cup = { cupName: string; nabiLine: string };
 
@@ -9,9 +9,17 @@ export type Cup = { cupName: string; nabiLine: string };
 // 캐릭터는 하드코딩하지 않는다 — 프롬프트/폴백 모두 persona에서 만든다.
 // LLM이 느리거나 실패하면 캐릭터별 폴백 문구로 즉시 대체한다.
 
-const GEMINI_TIMEOUT_MS = 4000; // 커피 나오기 전에 끝나야 함 — 느리면 폴백 (2.5-flash thinking 여유)
 const MAX_CUPNAME = 40; // 62×29mm 라벨에 들어가도록 길이 제한
 const MAX_NABILINE = 80;
+
+const CUP_SCHEMA: ResponseSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    cupName: { type: SchemaType.STRING },
+    nabiLine: { type: SchemaType.STRING },
+  },
+  required: ["cupName", "nabiLine"],
+};
 
 // 자해/자살 등 민감 표현은 LLM/라벨로 흘려보내지 않는다.
 // best-effort 키워드 가드일 뿐 — 띄어쓰기/변형으로 우회 가능. 프로토타입 수준 방어.
@@ -26,15 +34,10 @@ function sanitizeWorry(w: string | undefined): string {
   return text;
 }
 
-export async function generateCup(
-  input: CupInput,
-  persona: Persona,
-  lang: Lang,
-): Promise<Cup> {
-  const key = process.env.GEMINI_API_KEY;
-  if (key) {
+export async function generateCup(input: CupInput, persona: Persona, lang: Lang): Promise<Cup> {
+  if (hasGeminiKey()) {
     try {
-      const cup = await withTimeout(viaGemini(key, input, persona, lang), GEMINI_TIMEOUT_MS);
+      const cup = await viaGemini(input, persona, lang);
       return clamp(cup); // LLM 출력은 길이 신뢰 불가 → 라벨 크기에 맞춰 자른다
     } catch (e) {
       console.error("[cup] LLM 실패/지연, 폴백 사용:", (e as Error).message);
@@ -42,15 +45,6 @@ export async function generateCup(
   }
   // 폴백 문구는 직접 작성한 신뢰 텍스트 → 자르지 않는다 (문장 중간 잘림 방지).
   return fallback(input, persona, lang);
-}
-
-// LLM 호출이 느릴 때 폴백으로 넘어가기 위한 타임아웃 래퍼. (타이머는 정리한다)
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<T>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timeout after ${ms}ms`)), ms);
-  });
-  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 // 라벨 영역에 맞춰 길이 제한 (말줄임).
@@ -71,39 +65,13 @@ function fallback({ nickname, drink, mode, need }: CupInput, persona: Persona, l
   return { cupName, nabiLine: line };
 }
 
-async function viaGemini(
-  key: string,
-  input: CupInput,
-  persona: Persona,
-  lang: Lang,
-): Promise<Cup> {
+async function viaGemini(input: CupInput, persona: Persona, lang: Lang): Promise<Cup> {
   const s = t(lang);
   const name = persona.name[lang];
   const species = persona.species[lang];
   const flavor = persona.flavor[input.mode]?.[lang] ?? input.mode;
   const need = s.needs[input.need] ?? input.need;
   const worry = sanitizeWorry(input.worry);
-
-  const genAI = new GoogleGenerativeAI(key);
-  const model = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    systemInstruction: buildSystemInstruction(persona, lang),
-    generationConfig: {
-      responseMimeType: "application/json",
-      // 스키마로 출력 형태를 강제 → "Here is the JSON" 같은 머리말/코드펜스 방지.
-      responseSchema: {
-        type: SchemaType.OBJECT,
-        properties: {
-          cupName: { type: SchemaType.STRING },
-          nabiLine: { type: SchemaType.STRING },
-        },
-        required: ["cupName", "nabiLine"],
-      },
-      temperature: 1.0,
-      // 2.5-flash는 thinking 토큰을 소비하므로 여유를 둔다 (출력 자체는 짧음).
-      maxOutputTokens: 1024,
-    },
-  });
 
   const userContent =
     lang === "en"
@@ -124,20 +92,13 @@ Name today's cup and write one line of encouragement, as ${name} the ${species}.
 
 ${name}(${species})로서 오늘의 한 잔 이름과 응원 한마디를 지어줘.`;
 
-  const res = await model.generateContent(userContent);
-  const parsed = parseJsonLoose(res.response.text());
+  const parsed = await generateJson<Partial<Cup>>({
+    systemInstruction: buildSystemInstruction(persona, lang),
+    userContent,
+    schema: CUP_SCHEMA,
+  });
   if (!parsed.cupName || !parsed.nabiLine) throw new Error("불완전한 응답");
   return { cupName: parsed.cupName, nabiLine: parsed.nabiLine };
-}
-
-// LLM이 코드펜스나 "Here is the JSON:" 같은 머리말을 붙여도 본문 JSON을 뽑아낸다.
-function parseJsonLoose(raw: string): Partial<Cup> {
-  let s = (raw ?? "").trim();
-  s = s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  const start = s.indexOf("{");
-  const end = s.lastIndexOf("}");
-  if (start !== -1 && end > start) s = s.slice(start, end + 1);
-  return JSON.parse(s) as Partial<Cup>;
 }
 
 // persona 데이터로 캐릭터 system instruction을 조립한다 (캐릭터 하드코딩 없음).

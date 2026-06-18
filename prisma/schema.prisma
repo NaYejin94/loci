@@ -48,6 +48,8 @@ model Visit {
   stepReached String   @default("scanned") // scanned | mode | need | worry | result | completed
   mode        String?
   need        String?
+  drink       String? // 선택한 음료 key (재방문 "늘 마시던 것" 감지용)
+  themeKey    String? // 그날 활성 테마 (시즌 기억용 스냅샷)
   worry       String?
   cupName     String?
   nabiLine    String?
