@@ -664,7 +664,7 @@ export default function NabiPage() {
                       {cursorInHeader && !introTypingDone && <span className="animate-pulse opacity-70">▋</span>}
                     </p>
                     {introTypedCount > INTRO_HEADER_CHARS.length && (
-                      <p className="text-stone-200 text-sm mt-2 leading-relaxed text-left">
+                      <p className="text-stone-200 text-sm mt-2 leading-relaxed text-left whitespace-pre-line">
                         {displayedBody}
                         {!introTypingDone && <span className="animate-pulse opacity-70">▋</span>}
                       </p>

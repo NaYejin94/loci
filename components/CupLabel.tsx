@@ -6,6 +6,7 @@ export default function CupLabel({
   nabiLine,
   coupon,
   cardCode,
+  catSrc = "/nabi_avatar.svg",
 }: {
   cafeName: string;
   character?: string;
@@ -13,6 +14,7 @@ export default function CupLabel({
   nabiLine: string;
   coupon: string;
   cardCode?: string;
+  catSrc?: string;
 }) {
   return (
     <div
@@ -49,7 +51,7 @@ export default function CupLabel({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/nabi_avatar.svg"
+            src={catSrc}
             alt={character}
             style={{ width: "12mm", height: "12mm", objectFit: "contain" }}
           />

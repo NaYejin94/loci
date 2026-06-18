@@ -22,6 +22,7 @@ export async function GET() {
       coupon: v.couponCode,
       couponLabel: v.couponCode ? labelByCode[v.couponCode] ?? "" : "",
       cardCode: v.card?.code,
+      need: v.need,
       createdAt: v.createdAt,
     })),
   });

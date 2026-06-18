@@ -5,6 +5,13 @@ import { createPortal } from "react-dom";
 import CupLabel from "@/components/CupLabel";
 import { useLang } from "@/components/Lang";
 
+const CAT_BY_NEED: Record<string, string> = {
+  idea: "/cat_idea.png",
+  energy: "/cat_energy.png",
+  calm: "/cat_calm.png",
+  cheer: "/cat_cheer.png",
+};
+
 type Item = {
   id: string;
   cupName: string;
@@ -12,6 +19,7 @@ type Item = {
   coupon: string;
   couponLabel: string;
   cardCode?: string;
+  need?: string;
   createdAt: string;
 };
 
@@ -203,6 +211,7 @@ export default function CounterPage() {
               nabiLine={printing.nabiLine}
               coupon={printing.couponLabel}
               cardCode={printing.cardCode}
+              catSrc={CAT_BY_NEED[printing.need ?? ""] ?? "/nabi_avatar.svg"}
             />
           </div>,
           document.body,
