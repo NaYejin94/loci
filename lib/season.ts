@@ -1,19 +1,17 @@
 import type { Lang } from "./i18n";
 
-// 월 기준의 간단한 시즌/이벤트 라벨 (한국 카페 맥락).
-// 첫 방문자에게도 쓰여 "콜드스타트" 인사 가치를 준다. 없으면 null.
-const BY_MONTH: Record<number, { ko: string; en: string }> = {
-  1: { ko: "새해의 시작", en: "the start of a new year" },
-  3: { ko: "새 학기와 봄", en: "spring and a new semester" },
-  4: { ko: "중간고사 시즌", en: "midterm season" },
-  6: { ko: "기말고사 시즌", en: "finals season" },
-  7: { ko: "한여름 더위", en: "the peak of summer" },
-  8: { ko: "한여름 더위", en: "the peak of summer" },
-  10: { ko: "중간고사 시즌", en: "midterm season" },
-  12: { ko: "연말·크리스마스 시즌", en: "the year-end and Christmas season" },
+// 시즌/이벤트는 달력에서 추측하지 않는다 (손님이 학생/특정 명절을 쇤다고 단정하면 안 됨).
+// 오직 카페 사장이 명시적으로 설정한 테마(themeKey)에서만 라벨을 가져온다. 기본값은 없음(null).
+const BY_THEME: Record<string, { ko: string; en: string }> = {
+  finals: { ko: "기말고사 시즌", en: "finals season" },
+  midterms: { ko: "중간고사 시즌", en: "midterm season" },
+  holiday: { ko: "연말·크리스마스 시즌", en: "the year-end / holiday season" },
+  spring: { ko: "봄", en: "spring" },
+  newyear: { ko: "새해", en: "the new year" },
 };
 
-export function seasonLabel(date: Date, lang: Lang): string | null {
-  const s = BY_MONTH[date.getMonth() + 1];
+// 사장이 설정한 테마가 시즌 라벨을 가질 때만 반환. "default"/미지정 → null (시즌 언급 안 함).
+export function seasonLabel(themeKey: string | null | undefined, lang: Lang): string | null {
+  const s = themeKey ? BY_THEME[themeKey] : null;
   return s ? s[lang] : null;
 }

@@ -51,10 +51,12 @@ function buildSystem(persona: Persona, lang: Lang): string {
 A returning customer just scanned their card. Write a warm welcome-back greeting (1–2 short sentences) in character.
 
 Rules:
-- Reference the given facts NATURALLY (don't list them); pick ONE personal callback (last visit, time gap, a pattern, or the season).
+- Reference the given facts NATURALLY (don't list them); pick ONE personal callback (last visit, time gap, or a pattern).
 - Ask one short, caring follow-up question.
 - End with "${ending}". Stay fully in character as ${name} the ${species}.
 - Be warm, not creepy or over-familiar — one callback is plenty. Never invent facts you weren't given.
+- NEVER assume the customer's job, student status, exams, age, or that they observe any holiday.
+- Only mention a season/period if one is explicitly provided below. If none is given, do NOT reference any season, holiday, or exams.
 
 Output JSON only: {"greeting": "..."}`;
   }
@@ -63,10 +65,12 @@ Output JSON only: {"greeting": "..."}`;
 재방문 손님이 방금 카드 번호로 들어왔어. 캐릭터 말투로 따뜻한 재방문 인사를 1~2문장으로 지어줘.
 
 규칙:
-- 주어진 사실을 자연스럽게 녹여서 (나열하지 말고) 딱 하나만 콕 집어 언급해 (지난 방문/공백 기간/패턴/시즌 중 하나).
+- 주어진 사실을 자연스럽게 녹여서 (나열하지 말고) 딱 하나만 콕 집어 언급해 (지난 방문/공백 기간/패턴 중 하나).
 - 짧고 다정한 안부 질문 하나를 덧붙여.
 - "${ending}"으로 끝낼 것. ${name}(${species})의 말투를 끝까지 유지.
 - 따뜻하되 과하게 친한 척/소름끼치지 않게 — 콜백은 하나면 충분. 주어지지 않은 사실을 지어내지 마.
+- 손님의 직업·학생 여부·시험·나이·명절 여부를 절대 단정하지 마.
+- 시즌/시기는 아래에 명시적으로 주어졌을 때만 언급해. 없으면 시즌·명절·시험 얘기는 하지 마.
 
 JSON만 출력: {"greeting": "..."}`;
 }
@@ -92,24 +96,24 @@ function buildUser(
   if (lang === "en") {
     return `Returning customer facts:
 - Card: NABI-${numTail}
-- Visits so far: ${memory.visitCount}
+- Previous visits: ${memory.visitCount}
 - Days since last visit: ${days}
 - Last time: mode=${label("modes", last?.mode ?? null)}, needed=${label("needs", last?.need ?? null)}, drink=${label("drinks", last?.drink ?? null)}
 - Usual drink: ${label("drinks", memory.usualDrink)} | usual mode: ${label("modes", memory.usualMode)}
 - Recent pattern: ${memory.moodArc ? `often in ${label("modes", memory.moodArc)} lately` : "none"}
-- Season now: ${season ?? "none"}
+- Season provided by owner: ${season ?? "none"}
 
 Write the welcome-back greeting.`;
   }
 
   return `재방문 손님 정보:
 - 카드: NABI-${numTail}
-- 지금까지 방문: ${memory.visitCount}회
+- 이전 방문 횟수: ${memory.visitCount}회
 - 마지막 방문 후 경과: ${days}일
 - 지난번: 모드=${label("modes", last?.mode ?? null)}, 필요=${label("needs", last?.need ?? null)}, 음료=${label("drinks", last?.drink ?? null)}
 - 자주: 음료=${label("drinks", memory.usualDrink)} / 모드=${label("modes", memory.usualMode)}
 - 최근 패턴: ${memory.moodArc ? `요즘 ${label("modes", memory.moodArc)}가 잦음` : "없음"}
-- 지금 시즌: ${season ?? "없음"}
+- 사장이 설정한 시즌: ${season ?? "없음"}
 
 재방문 인사를 지어줘.`;
 }

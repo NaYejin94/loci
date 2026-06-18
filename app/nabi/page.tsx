@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/components/Lang";
 import { MODE_KEYS, NEED_KEYS, DRINK_KEYS } from "@/lib/flow";
 import type { Strings } from "@/lib/i18n";
+import type { FlowLeadIns } from "@/lib/flowIntro";
 
 type Step =
   | "boot"
@@ -338,6 +339,8 @@ export default function NabiPage() {
   const [need, setNeed] = useState("");
   const [worry, setWorry] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  // 플로우 시작 시 1회 받아오는 캐릭터·맥락 lead-in (없으면 정적 i18n으로 폴백)
+  const [leadIns, setLeadIns] = useState<FlowLeadIns | null>(null);
   const [animPhase, setAnimPhase] = useState<AnimPhase>("peek");
   const [apiReady, setApiReady] = useState(false);
   const [introTypedCount, setIntroTypedCount] = useState(0);
@@ -446,13 +449,44 @@ export default function NabiPage() {
     });
   };
 
+  // 플로우 진입 시 1회: 캐릭터·맥락 lead-in을 비동기로 받아온다 (실패/지연이면 정적 폴백).
+  // 첫 질문(drink)은 즉시 정적 문구로 띄우되, lead-in이 도착하고 아직 그 질문에 머물러 있으면
+  // 캐릭터 lead-in으로 교체한다 (이미 다음 단계로 넘어갔으면 그대로 둔다).
+  function fetchLeadIns() {
+    fetch("/api/flow-intro", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nickname, cardCode, lang }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const ins: FlowLeadIns | undefined = d?.leadIns ?? undefined;
+        if (!ins) return;
+        setLeadIns(ins);
+        setChatHistory((h) =>
+          h.length === 1 && h[0].from === "nabi"
+            ? [{ from: "nabi", text: ins.drink }]
+            : h,
+        );
+      })
+      .catch((e) => console.warn("[flow-intro] lead-in 실패, 정적 문구 유지:", e));
+  }
+
+  // intro → 첫 질문(drink)으로 진입하는 공통 처리.
+  function startFlow() {
+    patch({ stepReached: "drink" });
+    fetchLeadIns();
+    setChatHistory([{ from: "nabi", text: leadIns?.drink ?? s.drinkPrompt }]);
+    setStep("drink");
+  }
+
   function handleDrinkPick(k: string) {
     setDrink(k);
     setChatHistory((h) => [...h, { from: "user", text: s.drinkReply[k] }]);
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: s.modePrompt(nickname) }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.mode ?? s.modePrompt(nickname) }]);
       setStep("mode");
     }, 900);
   }
@@ -464,7 +498,7 @@ export default function NabiPage() {
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: s.needPrompt }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.need ?? s.needPrompt }]);
       setStep("need");
     }, 900);
   }
@@ -476,7 +510,7 @@ export default function NabiPage() {
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: s.worryPrompt }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.worry ?? s.worryPrompt }]);
       setStep("worry");
     }, 900);
   }
@@ -654,7 +688,7 @@ export default function NabiPage() {
           >
             {cardCode && nickname ? (
               <button
-                onClick={() => { patch({ stepReached: "drink" }); setChatHistory([{ from: "nabi", text: s.drinkPrompt }]); setStep("drink"); }}
+                onClick={startFlow}
                 className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300"
               >
                 {s.next}
@@ -666,10 +700,7 @@ export default function NabiPage() {
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && nickname.trim()) {
-                      patch({ stepReached: "mode" });
-                      setStep("drink");
-                    }
+                    if (e.key === "Enter" && nickname.trim()) startFlow();
                   }}
                   placeholder={s.nicknamePlaceholder}
                   maxLength={16}
@@ -677,7 +708,7 @@ export default function NabiPage() {
                 />
                 <button
                   disabled={!nickname.trim()}
-                  onClick={() => { patch({ stepReached: "drink" }); setChatHistory([{ from: "nabi", text: s.drinkPrompt }]); setStep("drink"); }}
+                  onClick={startFlow}
                   className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300 disabled:opacity-40"
                 >
                   {s.next}

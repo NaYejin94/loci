@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { asLang, t } from "@/lib/i18n";
+import { getCafe } from "@/lib/cafe";
 import { getActivePersona } from "@/lib/personas";
 import { getCustomerMemory } from "@/lib/memory";
 import { generateGreeting } from "@/lib/greeting";
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
       visitCount: card.visitCount,
       lastSeenAt: card.lastSeenAt,
     });
-    const season = seasonLabel(new Date(), lang);
+    const cafe = await getCafe();
+    const season = seasonLabel(cafe.themeKey, lang); // 사장이 테마를 설정했을 때만 시즌 언급
     greeting = await generateGreeting(persona, memory, season, num, lang);
   } catch (e) {
     console.error("[card] 개인 인사 생성 실패, 템플릿 폴백:", e);
