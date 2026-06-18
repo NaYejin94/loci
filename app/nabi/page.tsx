@@ -126,6 +126,36 @@ async function drawCardCanvas(
   ctx.restore();
   ctx.strokeStyle = BROWN; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+  // ── 고양이 원 주변 장식 ──
+  ctx.textAlign = "center";
+  // 상단 좌 ☕
+  ctx.save(); ctx.font = "22px sans-serif";
+  ctx.translate(cx - R - 36, cy - R - 2); ctx.rotate(-22 * Math.PI / 180);
+  ctx.fillText("☕", 0, 0); ctx.restore();
+  ctx.font = "15px sans-serif"; ctx.fillStyle = "#b45309"; ctx.fillText("✦", cx - R - 8, cy - R + 10);
+  ctx.font = "12px sans-serif"; ctx.fillStyle = "#c9a96e"; ctx.fillText("✧", cx - R - 22, cy - R + 18);
+  // 상단 우 🫘
+  ctx.save(); ctx.font = "20px sans-serif";
+  ctx.translate(cx + R + 28, cy - R - 4); ctx.rotate(12 * Math.PI / 180);
+  ctx.fillText("🫘", 0, 0); ctx.restore();
+  ctx.font = "20px sans-serif"; ctx.fillStyle = "#b45309"; ctx.fillText("✦", cx + R + 10, cy - R + 14);
+  ctx.font = "12px sans-serif"; ctx.fillStyle = "#c9a96e"; ctx.fillText("✧", cx + R + 22, cy - R + 5);
+  // 중간 좌 🫘 ✦
+  ctx.save(); ctx.font = "18px sans-serif";
+  ctx.translate(cx - R - 16, cy + 4); ctx.rotate(-15 * Math.PI / 180);
+  ctx.fillText("🫘", 0, 0); ctx.restore();
+  ctx.font = "14px sans-serif"; ctx.fillStyle = "#b45309"; ctx.fillText("✦", cx - R - 4, cy + 24);
+  // 중간 우 ✦ ✧
+  ctx.font = "20px sans-serif"; ctx.fillStyle = "#b45309"; ctx.fillText("✦", cx + R + 18, cy + 6);
+  ctx.font = "13px sans-serif"; ctx.fillStyle = "#c9a96e"; ctx.fillText("✧", cx + R + 8, cy + 30);
+  // 하단 좌 🐾 ✦
+  ctx.font = "22px sans-serif"; ctx.fillStyle = "#78716c"; ctx.fillText("🐾", cx - R - 22, cy + R + 12);
+  ctx.font = "15px sans-serif"; ctx.fillStyle = "#b45309"; ctx.fillText("✦", cx - R, cy + R + 15);
+  // 하단 우 🐾 ✧
+  ctx.font = "20px sans-serif"; ctx.fillStyle = "#78716c"; ctx.fillText("🐾", cx + R + 20, cy + R + 10);
+  ctx.font = "14px sans-serif"; ctx.fillStyle = "#c9a96e"; ctx.fillText("✧", cx + R + 8, cy + R + 20);
+
   y = cy + R + 18;
 
   // 장식 별
@@ -135,7 +165,7 @@ async function drawCardCanvas(
   y += 24;
 
   dashedLine(ctx, PAD, y, W - PAD);
-  y += 34;
+  y += 54;
 
   // ── 컵 이름 ──
   ctx.fillStyle = "#1c1917";
@@ -189,7 +219,7 @@ async function drawCardCanvas(
   y += 32;
 
   dashedLine(ctx, PAD, y, W - PAD);
-  y += 28;
+  y += 40;
 
   // 발바닥 행
   ctx.font = "28px sans-serif";
@@ -527,21 +557,23 @@ export default function NabiPage() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-14">
       {/* 상단 좌측 — BGM + 홈 */}
       {step !== "boot" && (
-        <div className="fixed top-4 left-4 z-30 flex items-center gap-3">
+        <div className="fixed top-4 left-4 z-30 flex items-center gap-1 rounded-full bg-white/80 px-3 py-2 shadow-md backdrop-blur-sm">
           <button
             onClick={toggleMute}
-            className={`text-xl transition active:scale-90 ${
+            title={bgmMuted ? "BGM 켜기" : "BGM 끄기"}
+            className={`flex h-7 w-7 items-center justify-center rounded-full text-base transition active:scale-90 ${
               bgmMuted ? "text-stone-300" : "text-stone-500"
             }`}
           >
-            ♪
+            {bgmMuted ? "🔇" : "♪"}
           </button>
+          <div className="w-px h-4 bg-stone-200" />
           <a
             href="/"
-            className="text-stone-400 transition active:scale-90 hover:text-stone-600"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-stone-400 transition active:scale-90 hover:text-stone-600"
             aria-label="홈으로"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/>
               <polyline points="9 21 9 12 15 12 15 21"/>
             </svg>

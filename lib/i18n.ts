@@ -103,7 +103,7 @@ export const STRINGS: Record<Lang, Strings> = {
     dashboardLink: "사장님 대시보드",
 
     greeting:
-      "골골골... 반갑다냥. 나는 여기 사는 까망 고양이 나비야. 커피 나올 때까지 잠깐 — 오늘의 네 한 잔, 내가 이름 지어줄게. 세상에 딱 하나뿐인 이름으로. 먼저 너를 뭐라고 부르면 될까?",
+      "반갑다냥. 나는 여기 사는 까망 고양이 나비야. 커피 나올 때까지 잠깐 오늘의 네 한 잔, 세상에 딱 하나뿐인 이름으로 내가 이름 지어줄게. 먼저 너를 뭐라고 부르면 될까?",
     nicknamePlaceholder: "이름 또는 별명",
     next: "다음",
     haveCard: "이미 나비 카드가 있어 →",
@@ -114,7 +114,7 @@ export const STRINGS: Record<Lang, Strings> = {
     drinkPrompt: "오늘은 뭘 마실 거야?",
     modePrompt: (n) => `${n}, 이름 예쁘다냥 🐾 지금 이 순간, 너는 어떤 모드야?`,
     needPrompt: "그렇구나. 오늘 이 한 잔에 뭘 담아줄까?",
-    worryPrompt: "마지막으로 — 지금 머릿속에 가장 크게 맴도는 거, 한 줄만 써줘. 짧아도 돼. 나비한테만 하는 얘기야.",
+    worryPrompt: "마지막으로 — 지금 머릿속에 가장 크게 맴도는 거, 한 줄만 써줘. 짧아도 돼.",
     worryPlaceholder: "짧아도 괜찮아. 나비한테만 하는 말이야.",
     askNabi: "나비에게 오늘의 한 잔 받기",
     generating: "나비가 오늘의 한 잔을 짓는 중...",

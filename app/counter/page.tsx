@@ -85,22 +85,14 @@ export default function CounterPage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-10 pt-14">
       {/* 헤더 */}
-      <div className="flex items-center justify-between mb-1">
-        <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/nabi_avatar.svg"
-            alt="나비"
-            style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "contain" }}
-          />
-          <div>
-            <h1 className="text-lg font-bold text-stone-800">{s.counterTitle}</h1>
-            <p className="text-xs text-stone-400">{s.counterHint(queue.length)}</p>
-          </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-1">
+        <div>
+          <h1 className="text-lg font-bold text-stone-800">{s.counterTitle}</h1>
+          <p className="text-xs text-stone-400">{s.counterHint(queue.length)}</p>
         </div>
 
         {/* 자동 출력 토글 */}
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label className="flex items-center gap-2 cursor-pointer select-none self-start sm:self-auto">
           <div
             onClick={() => setAuto((a) => !a)}
             className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${
