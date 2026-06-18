@@ -12,6 +12,12 @@ const noto = Noto_Sans_KR({
 export const metadata: Metadata = {
   title: "나비의 한 잔",
   description: "커피를 기다리는 1분, 나비가 지어주는 오늘의 한 잔",
+  themeColor: "#92400e",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "나비의 한 잔",
+  },
 };
 
 export default function RootLayout({
