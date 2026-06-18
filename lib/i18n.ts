@@ -80,8 +80,6 @@ export type Strings = {
   drinkReply: Record<string, string>;
   modeReply: Record<string, string>;
   needReply: Record<string, string>;
-  flavor: Record<string, string>;
-  needLine: Record<string, string>;
   coupon: string;
 
   // card recognition (재방문 인사) — {n} 치환
@@ -193,19 +191,6 @@ export const STRINGS: Record<Lang, Strings> = {
       calm: "마음이 좀 잠잠해졌으면 해",
       cheer: "응원 한 마디가 필요해",
     },
-    flavor: {
-      focus: "집중",
-      refresh: "기분전환",
-      deadline: "마감 각성",
-      chat: "수다 한 판",
-      rest: "완전 휴식",
-    },
-    needLine: {
-      idea: "막혀 있다는 건 아직 포기 안 했다는 거라냥. 이 한 잔 다 마실 때쯤엔, 이상하고 엉뚱한 첫 줄 하나가 떠오를 거라냥. 그게 제일 좋은 시작이라냥.",
-      energy: "오늘 여기까지 온 것만으로 이미 충분히 잘하고 있는 거라냥. 딱 이 한 잔만 마시고, 그다음은 그때 생각하자냥.",
-      calm: "아무것도 안 해도 되는 잠깐 — 이 한 잔이 그 잠깐이라냥. 어깨 힘 빼고, 그냥 여기 있어도 된다냥.",
-      cheer: "네가 오늘 여기 온 것만으로 나는 이미 기분이 좋아졌라냥. 이 한 잔엔 내 진심이 들어가 있다냥.",
-    },
     coupon: "브라우니 10% 할인",
     recallGreeting: (n) => `${n}, 또 왔구나. 기다리고 있었다냥.`,
   },
@@ -313,19 +298,6 @@ export const STRINGS: Record<Lang, Strings> = {
       energy: "I need energy",
       calm: "I need a calm mind",
       cheer: "I could use some encouragement",
-    },
-    flavor: {
-      focus: "Focus",
-      refresh: "Refresh",
-      deadline: "Deadline Wake-Up",
-      chat: "Chatter",
-      rest: "Full-Rest",
-    },
-    needLine: {
-      idea: "Even if you're stuck, the first line shows up around the time your cup runs out, meow. A weird first line is the best first line.",
-      energy: "Just hang on for 30 minutes and your flow comes back, meow. You're way better than you think.",
-      calm: "Take one big breath and drop your shoulders, meow. It's okay to go slow today.",
-      cheer: "You today — you're doing plenty well, meow. This cup is me cheering for you.",
     },
     coupon: "10% off a brownie",
     recallGreeting: (n) => `${n}, you came back. I was waiting for you, meow.`,
