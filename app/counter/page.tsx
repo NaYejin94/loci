@@ -127,7 +127,8 @@ export default function CounterPage() {
               alt=""
               style={{ width: 72, imageRendering: "pixelated" }}
             />
-            <p className="text-stone-400 text-sm">{s.emptyQueue}</p>
+            <p className="text-stone-700 text-sm font-medium">골골... 지금은 조용하다냥 🐾</p>
+            <p className="text-stone-400 text-xs">새 주문이 들어오면 여기에 나타나요</p>
           </div>
         )}
 

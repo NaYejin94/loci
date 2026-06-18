@@ -239,6 +239,14 @@ async function drawCardCanvas(
 const INTRO_HEADER = "골골골... 안녕! 🐾";
 const INTRO_HEADER_CHARS = Array.from(INTRO_HEADER);
 
+const NABI_LOADING_MSGS = [
+  "냥냥... 레시피 연구 중이야 ☕",
+  "골골골... 딱 맞는 이름 찾는 중",
+  "커피향이 나는 것 같지 않아? 🐾",
+  "세상에 딱 하나뿐인 이름 짓는 중 ✨",
+  "조금만 기다려, 거의 다 됐다냥",
+];
+
 /* ── 고양이 GIF ── */
 function NabiImg({ src, size = 80 }: { src: string; size?: number }) {
   return (
@@ -375,6 +383,7 @@ export default function NabiPage() {
   const [apiReady, setApiReady] = useState(false);
   const [introTypedCount, setIntroTypedCount] = useState(0);
   const [introTypingDone, setIntroTypingDone] = useState(false);
+  const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const introIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const started = useRef(false);
   const [chatHistory, setChatHistory] = useState<{ from: "nabi" | "user"; text: string }[]>([]);
@@ -440,6 +449,13 @@ export default function NabiPage() {
     return () => document.removeEventListener("pointerdown", resume);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // generating 메시지 순환
+  useEffect(() => {
+    if (step !== "generating") return;
+    const t = setInterval(() => setLoadingMsgIdx((i) => (i + 1) % NABI_LOADING_MSGS.length), 1800);
+    return () => clearInterval(t);
+  }, [step]);
 
   // 채팅 새 메시지 → 하단 스크롤
   useEffect(() => {
@@ -847,6 +863,7 @@ export default function NabiPage() {
                   autoFocus
                   value={worry}
                   onChange={(e) => setWorry(e.target.value)}
+                  onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "center" }), 300)}
                   placeholder={s.worryPlaceholder}
                   maxLength={120}
                   rows={3}
@@ -880,8 +897,12 @@ export default function NabiPage() {
               animation: "nabi-bob 700ms ease-in-out infinite",
             }}
           />
-          <p className="text-stone-600 text-base font-medium animate-pulse">
-            {s.generating}
+          <p
+            key={loadingMsgIdx}
+            className="text-stone-600 text-base font-medium text-center"
+            style={{ animation: "chat-in 0.3s ease-out" }}
+          >
+            {NABI_LOADING_MSGS[loadingMsgIdx]}
           </p>
           <div className="flex gap-2">
             {[0, 1, 2].map((i) => (
@@ -1273,9 +1294,10 @@ function ResultView({
           <p style={{ fontSize: "18px", letterSpacing: "8px", color: "rgba(201,169,110,0.4)" }}>✦ ✦ ✦</p>
 
           {/* 탭 힌트 */}
-          <p className="animate-pulse" style={{ position: "absolute", bottom: "22px", fontSize: "11px", color: "rgba(201,169,110,0.6)", letterSpacing: "0.18em", fontWeight: 600 }}>
-            탭해서 카드 뽑기
-          </p>
+          <div className="absolute bottom-5 flex flex-col items-center gap-1" style={{ animation: "nabi-bob 1s ease-in-out infinite" }}>
+            <p style={{ fontSize: "22px" }}>👆</p>
+            <p style={{ fontSize: "12px", fontWeight: 700, color: "rgba(201,169,110,0.9)", letterSpacing: "0.15em" }}>탭해서 카드 뽑기</p>
+          </div>
         </div>
 
         </div>
@@ -1286,9 +1308,14 @@ function ResultView({
       <button
         onClick={share}
         disabled={sharing}
-        className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 active:scale-95 hover:bg-amber-300 transition disabled:opacity-60"
+        className="rounded-2xl py-4 font-bold text-stone-900 transition disabled:opacity-60"
+        style={{
+          background: shared ? "#86efac" : "#fbbf24",
+          transform: shared ? "scale(1.03)" : "scale(1)",
+          transition: "background 0.4s, transform 0.3s",
+        }}
       >
-        {sharing ? "이미지 준비 중..." : shared ? s.shared : s.share}
+        {sharing ? "이미지 준비 중..." : shared ? `✓ ${s.shared}` : s.share}
       </button>
 
       {/* 섹션 구분 */}
