@@ -199,8 +199,8 @@ export const STRINGS: Record<Lang, Strings> = {
     coupon: "브라우니 10% 할인",
     recallGreeting: (n) => `${n}, 또 왔구나. 기다리고 있었다냥.`,
     cupFallbackName: "오늘의 한 잔",
-    cupFallbackLine: "오늘 한 잔, 맛있게 즐겨.",
-    greetingFallback: (num, ending) => `${num}, 또 왔구나, ${ending}!`,
+    cupFallbackLine: "오늘 한 잔 맛있게 즐겨요냥.",
+    greetingFallback: (num, ending) => `${num}님, 또 오셨네요${ending}!`,
   },
 
   en: {

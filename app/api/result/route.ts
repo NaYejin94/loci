@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getCafe } from "@/lib/cafe";
 import { generateCup } from "@/lib/ai";
@@ -6,9 +7,15 @@ import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
 import { rateLimitOk } from "@/lib/ratelimit";
 
-// 다음 나비 카드 번호: NABI-0001, 0002 ... (카페별 순번)
-async function nextCardCode(cafeId: string) {
-  const n = await prisma.card.count({ where: { cafeId } });
+// 신규 카드 번호 충돌(동시성) 시 트랜잭션을 다시 시도하는 최대 횟수.
+// count+1 방식은 한 라운드에 하나씩만 통과하므로, 동시 신규 발급 수보다 넉넉히 둔다.
+// (단일 매장 순차 결제엔 1~2회면 충분. 큰 동시 버스트는 추후 원자적 카운터로 교체.)
+const MAX_CHECKOUT_ATTEMPTS = 12;
+
+// 다음 나비 카드 번호: NABI-0001, 0002 ... (카페별 순번).
+// 트랜잭션 클라이언트로 count → 충돌 시 호출부가 재계산해 재시도한다.
+async function nextCardCode(tx: Prisma.TransactionClient, cafeId: string) {
+  const n = await tx.card.count({ where: { cafeId } });
   return `NABI-${String(n + 1).padStart(4, "0")}`;
 }
 
@@ -52,61 +59,75 @@ export async function POST(req: NextRequest) {
       lang,
     );
 
-    // 2) 나비 카드 — 기존 번호로 들어왔으면 도장 추가, 아니면 신규 발급
-    let card;
-    let cardIsNew = false;
-    const existing = cardCode
-      ? await prisma.card.findUnique({ where: { code: String(cardCode).toUpperCase() } })
-      : null;
+    // 2~4) 카드·쿠폰·방문 기록을 한 트랜잭션으로 (부분 실패 시 전체 롤백 → 고아 행 방지).
+    //   신규 카드 번호 경쟁(count+1 동시성)으로 unique 충돌(P2002)이 나면
+    //   번호를 다시 계산해 트랜잭션을 통째로 재시도한다(최대 4회).
+    let checkout: { cardCode: string; stamps: number; cardIsNew: boolean; couponCode: string } | undefined;
+    for (let attempt = 0; attempt < MAX_CHECKOUT_ATTEMPTS; attempt++) {
+      try {
+        checkout = await prisma.$transaction(async (tx) => {
+          const existing = cardCode
+            ? await tx.card.findUnique({ where: { code: String(cardCode).toUpperCase() } })
+            : null;
 
-    if (existing) {
-      card = await prisma.card.update({
-        where: { id: existing.id },
-        data: {
-          stamps: { increment: 1 },
-          visitCount: { increment: 1 },
-          lastSeenAt: new Date(),
-          // 이름이 없던 옛 카드면 이번 기회에 채워둔다
-          nickname: existing.nickname ?? nickname,
-        },
-      });
-    } else {
-      const code = await nextCardCode(cafe.id);
-      card = await prisma.card.create({
-        data: { code, nickname, cafeId: cafe.id, stamps: 1, visitCount: 1 },
-      });
-      cardIsNew = true;
+          let c;
+          let isNew = false;
+          if (existing) {
+            c = await tx.card.update({
+              where: { id: existing.id },
+              data: {
+                stamps: { increment: 1 },
+                visitCount: { increment: 1 },
+                lastSeenAt: new Date(),
+                nickname: existing.nickname ?? nickname, // 이름 없던 옛 카드 채우기
+              },
+            });
+          } else {
+            const code = await nextCardCode(tx, cafe.id);
+            c = await tx.card.create({
+              data: { code, nickname, cafeId: cafe.id, stamps: 1, visitCount: 1 },
+            });
+            isNew = true;
+          }
+
+          const coupon = `BRW-${c.code.slice(-4)}-${visitId.slice(-4).toUpperCase()}`;
+          await tx.coupon.create({
+            data: { code: coupon, cafeId: cafe.id, cardId: c.id, label: s.coupon },
+          });
+
+          await tx.visit.update({
+            where: { id: visitId },
+            data: {
+              cardId: c.id,
+              stepReached: "result",
+              mode,
+              need,
+              drink: drink ?? null, // 재방문 "늘 마시던 것" 감지용
+              themeKey: cafe.themeKey, // 그날 시즌 스냅샷
+              worry: worry ?? null,
+              cupName: cup.cupName,
+              nabiLine: cup.nabiLine,
+              couponCode: coupon,
+              cardIsNew: isNew,
+            },
+          });
+
+          return { cardCode: c.code, stamps: c.stamps, cardIsNew: isNew, couponCode: coupon };
+        });
+        break;
+      } catch (e) {
+        // 카드 번호 충돌이면 번호 재계산 후 재시도, 그 외/소진 시 던진다.
+        if ((e as { code?: string }).code === "P2002" && attempt < MAX_CHECKOUT_ATTEMPTS - 1) continue;
+        throw e;
+      }
     }
-
-    // 3) 쿠폰 발행 (라벨은 생성 시점 언어로 저장)
-    const couponCode = `BRW-${card.code.slice(-4)}-${visitId.slice(-4).toUpperCase()}`;
-    await prisma.coupon.create({
-      data: { code: couponCode, cafeId: cafe.id, cardId: card.id, label: s.coupon },
-    });
-
-    // 4) 방문 마무리
-    await prisma.visit.update({
-      where: { id: visitId },
-      data: {
-        cardId: card.id,
-        stepReached: "result",
-        mode,
-        need,
-        drink: drink ?? null, // 재방문 "늘 마시던 것" 감지용
-        themeKey: cafe.themeKey, // 그날 시즌 스냅샷
-        worry: worry ?? null,
-        cupName: cup.cupName,
-        nabiLine: cup.nabiLine,
-        couponCode,
-        cardIsNew,
-      },
-    });
+    if (!checkout) throw new Error("checkout failed after retries");
 
     return NextResponse.json({
       cupName: cup.cupName,
       nabiLine: cup.nabiLine,
-      coupon: { code: couponCode, label: s.coupon },
-      card: { code: card.code, stamps: card.stamps, isNew: cardIsNew },
+      coupon: { code: checkout.couponCode, label: s.coupon },
+      card: { code: checkout.cardCode, stamps: checkout.stamps, isNew: checkout.cardIsNew },
       drinkLabel,
     });
   } catch (e) {
