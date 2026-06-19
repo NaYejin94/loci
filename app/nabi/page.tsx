@@ -388,6 +388,7 @@ export default function NabiPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [bgmMuted, setBgmMuted] = useState(false);
+  const [worryCustomMode, setWorryCustomMode] = useState(false);
 
   const modeItems = MODE_KEYS.map((k) => ({ key: k, label: s.modes[k] }));
   const needItems = NEED_KEYS.map((k) => ({ key: k, label: s.needs[k] }));
@@ -459,20 +460,30 @@ export default function NabiPage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatHistory]);
 
-  // QR 진입 → 방문 생성
+  // QR 진입 → 방문 생성 (URL ?card= 파라미터로 재방문 자동 인식)
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     fetch("/api/visit", { method: "POST" })
-      .then((r) => {
-        if (!r.ok) throw new Error("visit failed");
-        return r.json();
-      })
-      .then((d) => {
+      .then((r) => { if (!r.ok) throw new Error("visit failed"); return r.json(); })
+      .then(async (d) => {
         setVisitId(d.visitId);
+        const urlCard = new URLSearchParams(window.location.search).get("card");
+        if (urlCard) {
+          try {
+            const cr = await fetch(`/api/card?code=${encodeURIComponent(urlCard)}&lang=${lang}`);
+            const cd = await cr.json();
+            if (cd.found) {
+              setCardCode(cd.code);
+              setRecallGreeting(cd.greeting);
+              if (cd.nickname) setNickname(cd.nickname);
+            }
+          } catch { /* ignore */ }
+        }
         setApiReady(true);
       })
       .catch(() => setStep("error"));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleMute = () => {
@@ -517,6 +528,7 @@ export default function NabiPage() {
 
   function handleNeedPick(k: string) {
     setNeed(k);
+    setWorryCustomMode(false);
     patch({ need: k });
     setChatHistory((h) => [...h, { from: "user", text: s.needReply[k] }]);
     setNabiTyping(true);
@@ -542,9 +554,17 @@ export default function NabiPage() {
     }
   }
 
-  async function submit() {
+  function goBack() {
+    const idx = FLOW_STEPS.indexOf(step as Step);
+    if (idx <= 0) return;
+    setChatHistory((h) => h.slice(0, -2));
+    setStep(FLOW_STEPS[idx - 1]);
+  }
+
+  async function submit(worryOverride?: string) {
+    const worryText = worryOverride ?? worry;
     setStep("generating");
-    patch({ worry, stepReached: "worry" });
+    patch({ worry: worryText, stepReached: "worry" });
     try {
       const r = await fetch("/api/result", {
         method: "POST",
@@ -555,7 +575,7 @@ export default function NabiPage() {
           drink,
           mode,
           need,
-          worry,
+          worry: worryText,
           cardCode,
           lang,
         }),
@@ -570,10 +590,10 @@ export default function NabiPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-14">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-20">
       {/* 상단 좌측 — BGM + 홈 */}
       {step !== "boot" && (
-        <div className="fixed top-4 left-4 z-30 flex items-center gap-1 rounded-full bg-white/80 px-3 py-2 shadow-md backdrop-blur-sm">
+        <div className="fixed top-3 left-3 z-30 flex items-center gap-1 rounded-full bg-white/80 px-3 py-2 shadow-md backdrop-blur-sm">
           <button
             onClick={toggleMute}
             title={bgmMuted ? "BGM 켜기" : "BGM 끄기"}
@@ -640,11 +660,6 @@ export default function NabiPage() {
       {/* intro */}
       {step === "intro" && (
         <div className="flex flex-col items-center gap-4">
-          {/* 카페 레이블 */}
-          <p className="self-start text-xs text-stone-400 tracking-widest uppercase">
-            {s.cafeName}
-          </p>
-
           {/* 고양이 */}
           <NabiImg src="/cat_intro.gif" size={300} />
 
@@ -828,23 +843,67 @@ export default function NabiPage() {
             {step === "need" && <Choices items={needItems} onPick={handleNeedPick} />}
             {step === "worry" && (
               <>
-                <textarea
-                  autoFocus
-                  value={worry}
-                  onChange={(e) => setWorry(e.target.value)}
-                  onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "center" }), 300)}
-                  placeholder={s.worryPlaceholder}
-                  maxLength={120}
-                  rows={3}
-                  className="w-full resize-none rounded-2xl border-2 border-stone-200 bg-white px-4 py-4 text-stone-800 placeholder-stone-300 outline-none focus:border-stone-500"
-                />
-                <button
-                  onClick={submit}
-                  className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300"
-                >
-                  {s.askNabi}
-                </button>
+                {!worryCustomMode ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      {s.worryPresets.map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => {
+                            setWorry(preset);
+                            setChatHistory((h) => [...h, { from: "user", text: preset }]);
+                            setTimeout(() => submit(preset), 220);
+                          }}
+                          className="rounded-2xl border-2 border-transparent bg-white px-4 py-4 text-center text-[15px] font-medium text-stone-800 shadow-sm transition-all active:scale-95 hover:border-stone-200"
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        onClick={() => setWorryCustomMode(true)}
+                        className="flex-1 text-center text-sm text-stone-400 underline underline-offset-4"
+                      >
+                        {s.worryCustom}
+                      </button>
+                      <button
+                        onClick={() => submit("")}
+                        className="flex-1 text-center text-sm text-stone-400 underline underline-offset-4"
+                      >
+                        {s.worrySkip}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <textarea
+                      autoFocus
+                      value={worry}
+                      onChange={(e) => setWorry(e.target.value)}
+                      onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "center" }), 300)}
+                      placeholder={s.worryPlaceholder}
+                      maxLength={120}
+                      rows={3}
+                      className="w-full resize-none rounded-2xl border-2 border-stone-200 bg-white px-4 py-4 text-stone-800 placeholder-stone-300 outline-none focus:border-stone-500"
+                    />
+                    <button
+                      onClick={() => submit()}
+                      className="rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300"
+                    >
+                      {s.askNabi}
+                    </button>
+                  </>
+                )}
               </>
+            )}
+            {FLOW_STEPS.indexOf(step as Step) > 0 && (
+              <button
+                onClick={goBack}
+                className="text-xs text-stone-300 text-center pt-1 active:text-stone-500 transition"
+              >
+                ← 다시 선택할게
+              </button>
             )}
           </div>
         </div>
@@ -1005,8 +1064,15 @@ function ResultView({
   const [cardRevealed, setCardRevealed] = useState(false);
   const [fb, setFb] = useState("");
   const [sent, setSent] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const cupCardRef = useRef<HTMLDivElement>(null);
   const catImgSrc = CAT_BY_NEED[need] ?? "/nabi_avatar.svg";
+
+  // Word Card 3초 후 자동 뒤집기
+  useEffect(() => {
+    const t = setTimeout(() => setCardRevealed(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   const feedback = (data: Record<string, unknown>) =>
     fetch("/api/feedback", {
@@ -1399,6 +1465,21 @@ function ResultView({
           </div>
         </div>
       </div>
+
+      {/* 카드 링크 복사 */}
+      <button
+        onClick={() => {
+          const url = `${window.location.origin}/nabi?card=${encodeURIComponent(result.card.code)}`;
+          navigator.clipboard.writeText(url).then(() => {
+            setLinkCopied(true);
+            setTimeout(() => setLinkCopied(false), 2000);
+          });
+        }}
+        className="flex items-center justify-center gap-2 rounded-xl border border-stone-200 py-2.5 text-sm text-stone-400 transition active:scale-95 hover:border-stone-300 hover:text-stone-500"
+      >
+        <span>{linkCopied ? "✓" : "🔗"}</span>
+        <span>{linkCopied ? s.cardLinkCopied : s.copyCardLink}</span>
+      </button>
 
       {/* 피드백 — 미니멀 */}
       {!sent ? (
