@@ -26,6 +26,9 @@ export type Strings = {
   modePrompt: (n: string) => string;
   needPrompt: string;
   worryPrompt: string;
+  worryPresets: string[];
+  worrySkip: string;
+  worryCustom: string;
   worryPlaceholder: string;
   askNabi: string;
   generating: string;
@@ -44,6 +47,8 @@ export type Strings = {
   feedbackPlaceholder: string;
   sendFeedback: string;
   thanks: (n: string) => string;
+  copyCardLink: string;
+  cardLinkCopied: string;
 
   // counter
   counterTitle: string;
@@ -117,7 +122,10 @@ export const STRINGS: Record<Lang, Strings> = {
     drinkPrompt: "오늘은 뭘 마실 거야?",
     modePrompt: (n) => `${n}, 이름 예쁘다냥 🐾 지금 이 순간, 너는 어떤 모드야?`,
     needPrompt: "그렇구나. 오늘 이 한 잔에 뭘 담아줄까?",
-    worryPrompt: "마지막으로 — 지금 머릿속에 가장 크게 맴도는 거, 한 줄만 써줘. 짧아도 돼.",
+    worryPrompt: "마지막으로 — 지금 기분이 어때? 골라도 되고, 직접 써도 돼.",
+    worryPresets: ["일이 많아서 지침", "마감이 코앞이야", "그냥 기분이 별로야", "쉬고 싶어"],
+    worrySkip: "지금은 괜찮아, 넘어갈게",
+    worryCustom: "직접 쓸게...",
     worryPlaceholder: "짧아도 괜찮아. 나비한테만 하는 말이야.",
     askNabi: "나비에게 오늘의 한 잔 받기",
     generating: "나비가 오늘의 한 잔을 짓는 중...",
@@ -136,6 +144,8 @@ export const STRINGS: Record<Lang, Strings> = {
     feedbackPlaceholder: "한 줄 의견 (선택)",
     sendFeedback: "의견 보내기",
     thanks: (n) => `고마워, ${n}. 또 보자냥 🐈‍⬛`,
+    copyCardLink: "내 카드 링크 복사",
+    cardLinkCopied: "복사됐어!",
 
     counterTitle: "☕ 카운터 · 라벨 출력",
     autoPrint: "자동 출력",
@@ -228,7 +238,10 @@ export const STRINGS: Record<Lang, Strings> = {
     drinkPrompt: "What are you drinking today?",
     modePrompt: (n) => `Nice to meet you, ${n}, meow. What mode are you in right now?`,
     needPrompt: "So what do you need most today?",
-    worryPrompt: "Last thing — tell me your worry in one line. You don't have to write a lot.",
+    worryPrompt: "Last thing — how are you feeling right now? Pick one or write it yourself.",
+    worryPresets: ["Too much to do", "Deadline right ahead", "Just not feeling it", "I need rest"],
+    worrySkip: "I'm okay, skip this",
+    worryCustom: "I'll type it...",
     worryPlaceholder: "Tell Nabi. Even one line is fine.",
     askNabi: "Ask Nabi for a cup",
     generating: "Nabi is naming today's cup...",
@@ -247,6 +260,8 @@ export const STRINGS: Record<Lang, Strings> = {
     feedbackPlaceholder: "One line of feedback (optional)",
     sendFeedback: "Send feedback",
     thanks: (n) => `Thanks, ${n}. See you again, meow 🐈‍⬛`,
+    copyCardLink: "Copy my card link",
+    cardLinkCopied: "Copied!",
 
     counterTitle: "☕ Counter · Label printing",
     autoPrint: "Auto-print",
