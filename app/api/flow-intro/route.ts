@@ -4,12 +4,17 @@ import { asLang } from "@/lib/i18n";
 import { getCafe } from "@/lib/cafe";
 import { getActivePersona } from "@/lib/personas";
 import { getCustomerMemory } from "@/lib/memory";
-import { generateFlowLeadIns } from "@/lib/flowIntro";
+import { generateFlowLeadIns } from "@/lib/ai";
 import { seasonLabel } from "@/lib/season";
+import { rateLimitOk } from "@/lib/ratelimit";
 
 // 플로우 시작 시 1회 호출 → 캐릭터·맥락에 맞는 질문 lead-in 4개.
 // 실패해도 흐름을 막지 않는다 ({} 반환 → 프론트가 정적 i18n으로 폴백).
 export async function POST(req: NextRequest) {
+  // 한도 초과 시에도 흐름은 정적 폴백으로 계속되도록 {} 반환 (429 대신).
+  if (!(await rateLimitOk(req, "flow-intro"))) {
+    return NextResponse.json({});
+  }
   let body: { nickname?: string; cardCode?: string; lang?: unknown };
   try {
     body = await req.json();

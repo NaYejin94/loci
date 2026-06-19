@@ -84,6 +84,11 @@ export type Strings = {
 
   // card recognition (재방문 인사) — {n} 치환
   recallGreeting: (n: string) => string;
+
+  // AI 없을 때의 최후 폴백 (거의 안 쓰임) — persona 데이터가 비어도 빈 문자열을 내지 않기 위함
+  cupFallbackName: string;
+  cupFallbackLine: string;
+  greetingFallback: (num: string, ending: string) => string;
 };
 
 export const STRINGS: Record<Lang, Strings> = {
@@ -193,6 +198,9 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     coupon: "브라우니 10% 할인",
     recallGreeting: (n) => `${n}, 또 왔구나. 기다리고 있었다냥.`,
+    cupFallbackName: "오늘의 한 잔",
+    cupFallbackLine: "오늘 한 잔, 맛있게 즐겨.",
+    greetingFallback: (num, ending) => `${num}, 또 왔구나, ${ending}!`,
   },
 
   en: {
@@ -301,6 +309,9 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     coupon: "10% off a brownie",
     recallGreeting: (n) => `${n}, you came back. I was waiting for you, meow.`,
+    cupFallbackName: "Today's cup",
+    cupFallbackLine: "Enjoy your cup today.",
+    greetingFallback: (num, ending) => `${num}, you're back, ${ending}!`,
   },
 };
 

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCafe } from "@/lib/cafe";
-import { generateCup } from "@/lib/cup";
+import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
+import { rateLimitOk } from "@/lib/ratelimit";
 
 // 다음 나비 카드 번호: NABI-0001, 0002 ... (카페별 순번)
 async function nextCardCode(cafeId: string) {
@@ -12,6 +13,9 @@ async function nextCardCode(cafeId: string) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await rateLimitOk(req, "result"))) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
   // 잘못된 본문(JSON 파싱 실패)은 500이 아니라 400으로.
   let body: Record<string, unknown>;
   try {

@@ -1,16 +1,11 @@
-import { t, type Lang } from "./i18n";
-import type { Persona } from "./personas/types";
-import type { CustomerMemory } from "./memory";
-import { generateJson, hasGeminiKey, SchemaType, type ResponseSchema } from "./gemini";
+import { t, type Lang } from "../../i18n";
+import type { Persona } from "../../personas/types";
+import type { CustomerMemory } from "../../memory";
+import { generateJson, hasGeminiKey } from "../generate";
+import { GREETING_SCHEMA } from "../schemas";
 
 // 재방문 인사 — 캐릭터(persona) 말투로, DB 기억(사실만)을 녹여 따뜻하게 한마디.
-// worry는 절대 사용하지 않는다. LLM이 느리거나 실패하면 캐릭터 말투의 템플릿으로 폴백.
-
-const GREETING_SCHEMA: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: { greeting: { type: SchemaType.STRING } },
-  required: ["greeting"],
-};
+// worry는 절대 사용하지 않는다. 느리거나 실패하면 캐릭터 말투의 템플릿으로 폴백.
 
 export async function generateGreeting(
   persona: Persona,
@@ -34,10 +29,9 @@ export async function generateGreeting(
   return fallback(persona, numTail, lang);
 }
 
-// 캐릭터 말투의 단순 폴백 인사 (LLM 없이도 동작).
+// 캐릭터 말투의 단순 폴백 인사 (항상 비어있지 않음). 문구는 i18n에서.
 function fallback(persona: Persona, numTail: string, lang: Lang): string {
-  const ending = persona.signatureEnding[lang];
-  return lang === "en" ? `${numTail}, you're back, ${ending}!` : `${numTail}, 또 왔구나, ${ending}!`;
+  return t(lang).greetingFallback(numTail, persona.signatureEnding[lang]);
 }
 
 function buildSystem(persona: Persona, lang: Lang): string {
@@ -87,11 +81,7 @@ function buildUser(
 
   const last = memory.lastVisit;
   const days =
-    memory.daysSinceLast == null
-      ? lang === "en"
-        ? "unknown"
-        : "모름"
-      : `${memory.daysSinceLast}`;
+    memory.daysSinceLast == null ? (lang === "en" ? "unknown" : "모름") : `${memory.daysSinceLast}`;
 
   if (lang === "en") {
     return `Returning customer facts:

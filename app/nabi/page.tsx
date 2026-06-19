@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/components/Lang";
 import { MODE_KEYS, NEED_KEYS, DRINK_KEYS } from "@/lib/flow";
 import type { Strings } from "@/lib/i18n";
-import type { FlowLeadIns } from "@/lib/flowIntro";
+import type { FlowLeadIns } from "@/lib/ai";
 
 type Step =
   | "boot"
@@ -370,7 +370,7 @@ export default function NabiPage() {
   const [worry, setWorry] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   // 플로우 시작 시 1회 받아오는 캐릭터·맥락 lead-in (없으면 정적 i18n으로 폴백)
-  const [leadIns, setLeadIns] = useState<FlowLeadIns | null>(null);
+  const [leadIns, setLeadIns] = useState<Partial<FlowLeadIns> | null>(null);
   const [animPhase, setAnimPhase] = useState<AnimPhase>("peek");
   const [apiReady, setApiReady] = useState(false);
   const [introTypedCount, setIntroTypedCount] = useState(0);
@@ -490,14 +490,15 @@ export default function NabiPage() {
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        const ins: FlowLeadIns | undefined = d?.leadIns ?? undefined;
+        const ins: Partial<FlowLeadIns> | undefined = d?.leadIns ?? undefined;
         if (!ins) return;
         setLeadIns(ins);
-        setChatHistory((h) =>
-          h.length === 1 && h[0].from === "nabi"
-            ? [{ from: "nabi", text: ins.drink }]
-            : h,
-        );
+        // 첫 인사가 정적 drinkPrompt 한 줄뿐이고 lead-in drink가 왔으면 교체.
+        if (ins.drink) {
+          setChatHistory((h) =>
+            h.length === 1 && h[0].from === "nabi" ? [{ from: "nabi", text: ins.drink! }] : h,
+          );
+        }
       })
       .catch((e) => console.warn("[flow-intro] lead-in 실패, 정적 문구 유지:", e));
   }
@@ -506,7 +507,7 @@ export default function NabiPage() {
   function startFlow() {
     patch({ stepReached: "drink" });
     fetchLeadIns();
-    setChatHistory([{ from: "nabi", text: leadIns?.drink ?? s.drinkPrompt }]);
+    setChatHistory([{ from: "nabi", text: leadIns?.drink || s.drinkPrompt }]);
     setStep("drink");
   }
 
@@ -516,7 +517,7 @@ export default function NabiPage() {
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.mode ?? s.modePrompt(nickname) }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.mode || s.modePrompt(nickname) }]);
       setStep("mode");
     }, 900);
   }
@@ -528,7 +529,7 @@ export default function NabiPage() {
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.need ?? s.needPrompt }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.need || s.needPrompt }]);
       setStep("need");
     }, 900);
   }
@@ -540,7 +541,7 @@ export default function NabiPage() {
     setNabiTyping(true);
     setTimeout(() => {
       setNabiTyping(false);
-      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.worry ?? s.worryPrompt }]);
+      setChatHistory((h) => [...h, { from: "nabi", text: leadIns?.worry || s.worryPrompt }]);
       setStep("worry");
     }, 900);
   }

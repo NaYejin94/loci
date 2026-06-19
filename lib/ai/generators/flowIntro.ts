@@ -1,25 +1,15 @@
-import { type Lang } from "./i18n";
-import type { Persona } from "./personas/types";
-import type { CustomerMemory } from "./memory";
-import { generateJson, hasGeminiKey, SchemaType, type ResponseSchema } from "./gemini";
+import { type Lang } from "../../i18n";
+import type { Persona } from "../../personas/types";
+import type { CustomerMemory } from "../../memory";
+import { generateJson, hasGeminiKey } from "../generate";
+import { FLOW_LEADINS_SCHEMA, type FlowLeadIns } from "../schemas";
+import { nonEmpty } from "../parse";
+
+export type { FlowLeadIns };
 
 // 플로우 시작 시 단 한 번 호출 → 나비가 각 질문을 던질 때의 "말투(lead-in)"를 캐릭터·맥락에 맞게 생성.
-// 질문/선택지 자체는 바꾸지 않는다. worry "질문"의 말투는 생성하지만,
-// 손님의 실제 worry 내용은 이 시점에 없으므로 입력으로 쓰지 않는다.
-// 느리거나 실패하면 null → 호출부가 정적 i18n 문구로 폴백.
-
-export type FlowLeadIns = { drink: string; mode: string; need: string; worry: string };
-
-const SCHEMA: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    drink: { type: SchemaType.STRING },
-    mode: { type: SchemaType.STRING },
-    need: { type: SchemaType.STRING },
-    worry: { type: SchemaType.STRING },
-  },
-  required: ["drink", "mode", "need", "worry"],
-};
+// 질문/선택지 자체는 바꾸지 않는다. worry 내용은 이 시점에 없으므로 입력으로 쓰지 않는다.
+// 일부 필드만 와도 그 필드만 살린다 (나머지는 호출부가 정적 i18n으로 폴백).
 
 export async function generateFlowLeadIns(
   persona: Persona,
@@ -27,21 +17,23 @@ export async function generateFlowLeadIns(
   season: string | null,
   nickname: string,
   lang: Lang,
-): Promise<FlowLeadIns | null> {
+): Promise<Partial<FlowLeadIns> | null> {
   if (!hasGeminiKey()) return null;
   try {
     const out = await generateJson<Partial<FlowLeadIns>>({
       systemInstruction: buildSystem(persona, lang),
       userContent: buildUser(memory, season, nickname, lang),
-      schema: SCHEMA,
+      schema: FLOW_LEADINS_SCHEMA,
     });
-    if (out.drink && out.mode && out.need && out.worry) {
-      return { drink: out.drink, mode: out.mode, need: out.need, worry: out.worry };
+    const pack: Partial<FlowLeadIns> = {};
+    for (const k of ["drink", "mode", "need", "worry"] as const) {
+      if (nonEmpty(out[k])) pack[k] = out[k]!.trim();
     }
+    return Object.keys(pack).length ? pack : null;
   } catch (e) {
     console.error("[flowIntro] LLM 실패/지연, 정적 폴백:", (e as Error).message);
+    return null;
   }
-  return null;
 }
 
 function buildSystem(persona: Persona, lang: Lang): string {
@@ -95,12 +87,10 @@ function buildUser(
   nickname: string,
   lang: Lang,
 ): string {
-  // 재방문 판정: 카운터(visitCount)는 방문 종료 시 증가해 한 박자 늦으므로,
-  // "직전 완료 방문(lastVisit)이 있는가"로 판단한다.
   const returning = !!memory?.lastVisit;
   if (lang === "en") {
     return `Context:
-- Customer name: ${nickname}
+- Customer name: ${JSON.stringify(nickname)}
 - ${returning ? `Returning customer${memory!.daysSinceLast != null ? ` (last seen ~${memory!.daysSinceLast} days ago)` : " (has been here before)"}` : "First-time visitor"}
 - Recent pattern: ${memory?.moodArc ? `often in ${memory.moodArc} mode lately` : "none"}
 - Season provided by owner: ${season ?? "none"}
@@ -108,7 +98,7 @@ function buildUser(
 Write the 4 lead-in lines.`;
   }
   return `맥락:
-- 손님 이름: ${nickname}
+- 손님 이름: ${JSON.stringify(nickname)}
 - ${returning ? `재방문 손님${memory!.daysSinceLast != null ? ` (약 ${memory!.daysSinceLast}일 만에 다시 옴)` : " (전에 온 적 있음)"}` : "첫 방문 손님"}
 - 최근 패턴: ${memory?.moodArc ? `요즘 ${memory.moodArc} 모드가 잦음` : "없음"}
 - 사장이 설정한 시즌: ${season ?? "없음"}

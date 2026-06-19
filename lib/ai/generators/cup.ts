@@ -1,36 +1,26 @@
-import { type CupInput } from "./flow";
-import { t, type Lang } from "./i18n";
-import type { Persona } from "./personas/types";
-import { generateJson, hasGeminiKey, SchemaType, type ResponseSchema } from "./gemini";
+import { type CupInput } from "../../flow";
+import { t, type Lang } from "../../i18n";
+import type { Persona } from "../../personas/types";
+import { generateJson, hasGeminiKey } from "../generate";
+import { CUP_SCHEMA, type Cup } from "../schemas";
+import { nonEmpty } from "../parse";
 
-export type Cup = { cupName: string; nabiLine: string };
+export type { Cup };
 
 // 손님 입력 + 캐릭터(Persona) → 오늘의 한 잔(이름 + 한마디).
 // 캐릭터는 하드코딩하지 않는다 — 프롬프트/폴백 모두 persona에서 만든다.
-// LLM이 느리거나 실패하면 캐릭터별 폴백 문구로 즉시 대체한다.
 
 const MAX_CUPNAME = 40; // 62×29mm 라벨에 들어가도록 길이 제한
 const MAX_NABILINE = 80;
 
-const CUP_SCHEMA: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    cupName: { type: SchemaType.STRING },
-    nabiLine: { type: SchemaType.STRING },
-  },
-  required: ["cupName", "nabiLine"],
-};
-
-// 자해/자살 등 민감 표현은 LLM/라벨로 흘려보내지 않는다.
-// best-effort 키워드 가드일 뿐 — 띄어쓰기/변형으로 우회 가능. 프로토타입 수준 방어.
 const SENSITIVE = [
   /자살/, /죽고\s*싶/, /자해/, /suicid/i, /kill myself/i, /self[-\s]?harm/i, /end it all/i,
-];
+]; // best-effort 가드 — 우회 가능. 민감 입력은 LLM/라벨로 보내지 않는다.
 
 function sanitizeWorry(w: string | undefined): string {
   const text = (w ?? "").trim().slice(0, 120);
   if (!text) return "";
-  if (SENSITIVE.some((re) => re.test(text))) return ""; // 민감 입력은 폐기 → need 기반 위로로 대체
+  if (SENSITIVE.some((re) => re.test(text))) return "";
   return text;
 }
 
@@ -43,11 +33,9 @@ export async function generateCup(input: CupInput, persona: Persona, lang: Lang)
       console.error("[cup] LLM 실패/지연, 폴백 사용:", (e as Error).message);
     }
   }
-  // 폴백 문구는 직접 작성한 신뢰 텍스트 → 자르지 않는다 (문장 중간 잘림 방지).
-  return fallback(input, persona, lang);
+  return fallback(input, persona, lang); // 폴백은 신뢰 텍스트 → 자르지 않음
 }
 
-// 라벨 영역에 맞춰 길이 제한 (말줄임).
 function clamp(cup: Cup): Cup {
   return { cupName: trunc(cup.cupName, MAX_CUPNAME), nabiLine: trunc(cup.nabiLine, MAX_NABILINE) };
 }
@@ -56,12 +44,15 @@ function trunc(s: string, n: number): string {
   return v.length <= n ? v : v.slice(0, n - 1).trimEnd() + "…";
 }
 
-// 캐릭터별 폴백 — LLM 없이도 캐릭터 말투를 유지한다.
+// 캐릭터별 폴백 — LLM 없이도 말투 유지. 어떤 경우에도 빈 문자열을 내지 않는다.
 function fallback({ nickname, drink, mode, need }: CupInput, persona: Persona, lang: Lang): Cup {
+  const s = t(lang);
   const flavor = persona.flavor[mode]?.[lang] ?? "";
-  const cupName =
+  const cupNameRaw =
     lang === "en" ? `${nickname}'s ${flavor} ${drink}` : `${nickname}의 ${flavor} ${drink}`;
-  const line = persona.needLine[need]?.[lang] ?? persona.needLine.cheer?.[lang] ?? "";
+  const cupName = cupNameRaw.replace(/\s+/g, " ").trim() || drink || s.cupFallbackName;
+  const line =
+    persona.needLine[need]?.[lang] || persona.needLine.cheer?.[lang] || s.cupFallbackLine;
   return { cupName, nabiLine: line };
 }
 
@@ -76,7 +67,7 @@ async function viaGemini(input: CupInput, persona: Persona, lang: Lang): Promise
   const userContent =
     lang === "en"
       ? `Customer:
-- Name: ${input.nickname}
+- Name: ${JSON.stringify(input.nickname)}
 - Drink: ${input.drink}
 - Mode: ${flavor}
 - Needs most: ${need}
@@ -84,7 +75,7 @@ async function viaGemini(input: CupInput, persona: Persona, lang: Lang): Promise
 
 Name today's cup and write one line of encouragement, as ${name} the ${species}.`
       : `손님 정보:
-- 부르는 이름: ${input.nickname}
+- 부르는 이름: ${JSON.stringify(input.nickname)}
 - 음료: ${input.drink}
 - 모드: ${flavor}
 - 가장 필요한 것: ${need}
@@ -97,8 +88,11 @@ ${name}(${species})로서 오늘의 한 잔 이름과 응원 한마디를 지어
     userContent,
     schema: CUP_SCHEMA,
   });
-  if (!parsed.cupName || !parsed.nabiLine) throw new Error("불완전한 응답");
-  return { cupName: parsed.cupName, nabiLine: parsed.nabiLine };
+  // 공백만 있는 응답도 거른다 (빈 라벨 방지) — 트림 후 검증.
+  if (!nonEmpty(parsed.cupName) || !nonEmpty(parsed.nabiLine)) {
+    throw new Error("빈/불완전 응답");
+  }
+  return { cupName: parsed.cupName.trim(), nabiLine: parsed.nabiLine.trim() };
 }
 
 // persona 데이터로 캐릭터 system instruction을 조립한다 (캐릭터 하드코딩 없음).
