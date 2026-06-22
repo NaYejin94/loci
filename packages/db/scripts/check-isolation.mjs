@@ -39,6 +39,14 @@ try {
   assert("scoped lookup returns café B's card", fb?.id === cb.id);
   assert("the two cards are distinct rows", fa?.id !== fb?.id);
 
+  // Visit mutations must be scoped by cafeId (the gate's R2 cross-tenant fix).
+  const v = await prisma.visit.create({ data: { cafeId: a.id, stepReached: "scanned" } });
+  const foreign = await prisma.visit.updateMany({ where: { id: v.id, cafeId: b.id }, data: { rating: 5 } });
+  assert("café B canNOT write café A's visit (0 rows)", foreign.count === 0);
+  const own = await prisma.visit.updateMany({ where: { id: v.id, cafeId: a.id }, data: { rating: 5 } });
+  assert("café A can write its own visit (1 row)", own.count === 1);
+  await prisma.visit.delete({ where: { id: v.id } });
+
   // Cleanup.
   await prisma.card.deleteMany({ where: { code: "NABI-0001", cafeId: { in: [a.id, b.id] } } });
 } catch (e) {

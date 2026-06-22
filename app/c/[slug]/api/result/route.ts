@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@loci/db";
-import { prisma } from "@loci/db";
+import { Prisma, prisma } from "@loci/db";
 import { resolveCafe } from "@/lib/cafe";
 import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
@@ -63,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
 
     // 2~4) 카드·쿠폰·방문 기록을 한 트랜잭션으로 (부분 실패 시 전체 롤백 → 고아 행 방지).
     //   신규 카드 번호 경쟁(count+1 동시성)으로 unique 충돌(P2002)이 나면
-    //   번호를 다시 계산해 트랜잭션을 통째로 재시도한다(최대 4회).
+    //   번호를 다시 계산해 트랜잭션을 통째로 재시도한다(최대 12회).
     let checkout: { cardCode: string; stamps: number; cardIsNew: boolean; couponCode: string } | undefined;
     for (let attempt = 0; attempt < MAX_CHECKOUT_ATTEMPTS; attempt++) {
       try {
@@ -99,8 +98,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
             data: { code: coupon, cafeId: cafe.id, cardId: c.id, label: s.coupon },
           });
 
-          await tx.visit.update({
-            where: { id: visitId },
+          // Scope by cafeId so a foreign visitId can't be hijacked into this café's checkout.
+          const visitUpdate = await tx.visit.updateMany({
+            where: { id: visitId, cafeId: cafe.id },
             data: {
               cardId: c.id,
               stepReached: "result",
@@ -115,6 +115,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
               cardIsNew: isNew,
             },
           });
+          if (visitUpdate.count === 0) {
+            // Visit belongs to another café (or doesn't exist) → roll back the whole checkout.
+            throw new Error("visit not found for this café");
+          }
 
           return { cardCode: c.code, stamps: c.stamps, cardIsNew: isNew, couponCode: coupon };
         });
