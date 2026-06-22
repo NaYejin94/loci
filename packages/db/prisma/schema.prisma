@@ -22,6 +22,7 @@ model Cafe {
   coupons      Coupon[]
   earningRules EarningRule[]
   ledger       LedgerEntry[]
+  users        User[]
 }
 
 // No-signup membership. `code` is the NABI-0142 the customer remembers.
@@ -116,4 +117,24 @@ model LedgerEntry {
   createdAt DateTime @default(now())
 
   @@index([cafeId, cardId, createdAt])
+}
+
+// ── Owner/staff auth (P0-e). Customers stay no-signup; this gates the control plane. ──
+
+enum Role {
+  OWNER
+  STAFF
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         Role     @default(STAFF)
+  cafeId       String
+  cafe         Cafe     @relation(fields: [cafeId], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([cafeId])
 }
