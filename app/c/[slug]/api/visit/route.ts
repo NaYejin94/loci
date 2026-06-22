@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@loci/db";
+import { screenWorry } from "@loci/core";
 import { resolveCafe } from "@/lib/cafe";
 
 // QR 진입 시 방문 1건 생성 (퍼널의 "QR 찍은 손님").
@@ -25,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sl
       ...(stepReached && { stepReached }),
       ...(mode !== undefined && { mode }),
       ...(need !== undefined && { need }),
-      ...(worry !== undefined && { worry }),
+      ...(worry !== undefined && { worry: screenWorry(worry).text }),
     },
   });
   if (updated.count === 0) return NextResponse.json({ error: "not found" }, { status: 404 });

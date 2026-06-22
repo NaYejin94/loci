@@ -7,3 +7,4 @@ export {
   type StampRule,
   type EarnEffect,
 } from "./engine/earning";
+export { screenWorry, MAX_WORRY_LEN, type ScreenedWorry } from "./privacy/worry";

@@ -5,7 +5,7 @@ import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
 import { rateLimitOk } from "@/lib/ratelimit";
-import { formatCardCode, formatCouponCode, computeCheckinEarn, type StampRule } from "@loci/core";
+import { formatCardCode, formatCouponCode, computeCheckinEarn, screenWorry, type StampRule } from "@loci/core";
 
 // 신규 카드 번호 충돌(동시성) 시 트랜잭션을 다시 시도하는 최대 횟수.
 // count+1 방식은 한 라운드에 하나씩만 통과하므로, 동시 신규 발급 수보다 넉넉히 둔다.
@@ -43,6 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   };
   const lang = asLang(body.lang);
   const s = t(lang);
+  const safeWorry = screenWorry(worry).text; // PIPA: redact PII before LLM + storage
   if (!visitId || !nickname || !mode || !need) {
     return NextResponse.json({ error: "필수 입력 누락" }, { status: 400 });
   }
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     //    MVP: 기본 캐릭터(고양이). 나중에 카페/DB의 personaKey를 여기로 넘기면 캐릭터가 바뀐다.
     const persona = getActivePersona();
     const cup = await generateCup(
-      { nickname, drink: drinkLabel, mode, need, worry: worry ?? "" },
+      { nickname, drink: drinkLabel, mode, need, worry: safeWorry },
       persona,
       lang,
     );
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
               need,
               drink: drink ?? null, // 재방문 "늘 마시던 것" 감지용
               themeKey: cafe.themeKey, // 그날 시즌 스냅샷
-              worry: worry ?? null,
+              worry: safeWorry || null,
               cupName: cup.cupName,
               nabiLine: cup.nabiLine,
               couponCode: coupon,
