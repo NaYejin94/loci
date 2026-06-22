@@ -49,6 +49,10 @@ export type Strings = {
   thanks: (n: string) => string;
   copyCardLink: string;
   cardLinkCopied: string;
+  saveCardLink: string;
+  saveCardDone: string;
+  shareAfter: string;
+  resultIntroWithWorry: (w: string) => string;
 
   // counter
   counterTitle: string;
@@ -146,6 +150,10 @@ export const STRINGS: Record<Lang, Strings> = {
     thanks: (n) => `고마워, ${n}. 또 보자냥 🐈‍⬛`,
     copyCardLink: "내 카드 링크 복사",
     cardLinkCopied: "복사됐어!",
+    saveCardLink: "내 카드 링크 저장하기",
+    saveCardDone: "저장됐어! 다음에 이 링크로 와줘 🐾",
+    shareAfter: "나비가 응원할게 ☕ 오늘도 잘 버텨줬어.",
+    resultIntroWithWorry: (w) => `완성됐다냥 🐾 "${w}"... 잘 들었어. 오늘의 한 잔이야.`,
 
     counterTitle: "☕ 카운터 · 라벨 출력",
     autoPrint: "자동 출력",
@@ -262,6 +270,10 @@ export const STRINGS: Record<Lang, Strings> = {
     thanks: (n) => `Thanks, ${n}. See you again, meow 🐈‍⬛`,
     copyCardLink: "Copy my card link",
     cardLinkCopied: "Copied!",
+    saveCardLink: "Save my card link",
+    saveCardDone: "Saved! Come back with this link 🐾",
+    shareAfter: "Nabi's cheering for you ☕ You did great today.",
+    resultIntroWithWorry: (w) => `All done, meow 🐾 "${w}"... I heard you. Here's today's cup.`,
 
     counterTitle: "☕ Counter · Label printing",
     autoPrint: "Auto-print",

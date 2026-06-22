@@ -1000,6 +1000,7 @@ export default function NabiPage() {
           nickname={nickname}
           result={result}
           need={need}
+          worry={worry}
         />
       )}
 
@@ -1082,15 +1083,18 @@ function ResultView({
   nickname,
   result,
   need,
+  worry,
 }: {
   s: Strings;
   visitId: string;
   nickname: string;
   result: Result;
   need: string;
+  worry: string;
 }) {
   const [shared, setShared] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
   const [cardRevealed, setCardRevealed] = useState(false);
@@ -1113,13 +1117,22 @@ function ResultView({
       body: JSON.stringify({ visitId, ...data }),
     });
 
-  async function share() {
+  async function prepareShare() {
     if (sharing) return;
     setSharing(true);
     try {
       const dataUrl = await drawCardCanvas(result, s.todaysCup, s.nabiSays, s.cafeName, catImgSrc);
-      const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      setPreviewUrl(dataUrl);
+    } catch (e) {
+      console.error("[share] canvas error:", e);
+    }
+    setSharing(false);
+  }
 
+  async function confirmShare(dataUrl: string) {
+    setPreviewUrl(null);
+    try {
+      const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
       if (isMobile && navigator.canShare) {
         const res = await fetch(dataUrl);
         const blob = await res.blob();
@@ -1128,13 +1141,11 @@ function ResultView({
           await navigator.share({ files: [file], text: s.shareText(result.cupName) });
         }
       } else {
-        // Blob URL로 새 탭 열기 (Chrome data: URL 보안 정책 우회)
         const res = await fetch(dataUrl);
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
         const win = window.open(blobUrl, "_blank");
         if (!win) {
-          // 팝업 차단 시 다운로드로 fallback
           const a = document.createElement("a");
           a.href = blobUrl;
           a.download = "nabi-cup.png";
@@ -1144,14 +1155,31 @@ function ResultView({
         }
         setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       }
-
       setShared(true);
       feedback({ shared: true });
-      setSharing(false);
     } catch (e) {
-      console.error("[share] html2canvas error:", e);
-      setSharing(false);
+      console.error("[share] error:", e);
     }
+  }
+
+  async function saveCardUrl() {
+    const url = `${window.location.origin}/nabi?card=${encodeURIComponent(result.card.code)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "내 나비 카드",
+          text: `나비 카드: ${result.card.code} 🐾`,
+          url,
+        });
+        setLinkCopied(true);
+        return;
+      } catch {
+        // 취소 시 clipboard fallback
+      }
+    }
+    await navigator.clipboard.writeText(url);
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 3000);
   }
 
   return (
@@ -1161,7 +1189,7 @@ function ResultView({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/nabi_avatar.svg" alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />
         <div className="bg-white text-stone-800 rounded-3xl rounded-bl-sm px-4 py-3 text-[15px] leading-relaxed shadow-sm">
-          {s.resultIntro}
+          {worry ? s.resultIntroWithWorry(worry) : s.resultIntro}
         </div>
       </div>
 
@@ -1373,7 +1401,7 @@ function ResultView({
       {cardRevealed && (<>
       {/* 공유 버튼 */}
       <button
-        onClick={share}
+        onClick={prepareShare}
         disabled={sharing}
         className="rounded-2xl py-4 font-bold text-stone-900 transition disabled:opacity-60"
         style={{
@@ -1384,6 +1412,17 @@ function ResultView({
       >
         {sharing ? "이미지 준비 중..." : shared ? `✓ ${s.shared}` : s.share}
       </button>
+
+      {/* 공유 후 나비 말풍선 */}
+      {shared && (
+        <div className="flex items-end gap-2" style={{ animation: "chat-in 0.3s ease-out" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/nabi_avatar.svg" alt="" style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "contain", flexShrink: 0 }} />
+          <div className="bg-white text-stone-800 rounded-3xl rounded-bl-sm px-4 py-3 text-[14px] leading-relaxed shadow-sm">
+            {s.shareAfter}
+          </div>
+        </div>
+      )}
 
       {/* 섹션 구분 */}
       <div className="flex items-center gap-3">
@@ -1457,7 +1496,13 @@ function ResultView({
 
               <div className="flex items-end justify-between pt-1">
                 <p className="text-xs text-amber-100/70 leading-relaxed">
-                  {result.card.isNew ? "오늘 첫 도장 찍었다냥 🐾" : "또 왔구나! 도장 하나 더 찍었다냥"}
+                  {result.card.isNew
+                    ? "오늘 첫 도장 찍었다냥 🐾 번호 꼭 저장해둬!"
+                    : result.card.stamps >= 8
+                    ? `벌써 ${result.card.stamps}개다냥! 다음엔 내가 쏠게 ☕`
+                    : result.card.stamps >= 5
+                    ? `${result.card.stamps}번째 도장이야! 단골이 돼가는 중 🐾`
+                    : `${result.card.stamps}번째 도장 찍었다냥. 또 오자!`}
                 </p>
                 <p className="text-[10px] text-amber-100/30 shrink-0 ml-3">탭해서 뒤집기 ↺</p>
               </div>
@@ -1498,20 +1543,19 @@ function ResultView({
         </div>
       </div>
 
-      {/* 카드 링크 복사 */}
-      <button
-        onClick={() => {
-          const url = `${window.location.origin}/nabi?card=${encodeURIComponent(result.card.code)}`;
-          navigator.clipboard.writeText(url).then(() => {
-            setLinkCopied(true);
-            setTimeout(() => setLinkCopied(false), 2000);
-          });
-        }}
-        className="flex items-center justify-center gap-2 rounded-xl border border-stone-200 py-2.5 text-sm text-stone-400 transition active:scale-95 hover:border-stone-300 hover:text-stone-500"
-      >
-        <span>{linkCopied ? "✓" : "🔗"}</span>
-        <span>{linkCopied ? s.cardLinkCopied : s.copyCardLink}</span>
-      </button>
+      {/* 카드 링크 저장 */}
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col gap-2">
+        <p className="text-xs text-amber-700 text-center leading-relaxed">
+          이 링크를 저장하면 다음에도 도장을 이어받을 수 있어요
+        </p>
+        <button
+          onClick={saveCardUrl}
+          className="flex items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 text-sm font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300"
+        >
+          <span>{linkCopied ? "✓" : "🔗"}</span>
+          <span>{linkCopied ? s.saveCardDone : s.saveCardLink}</span>
+        </button>
+      </div>
 
       {/* 피드백 — 미니멀 */}
       {!sent ? (
@@ -1550,6 +1594,32 @@ function ResultView({
         <p className="text-center text-sm text-stone-500 pb-2">{s.thanks(nickname)}</p>
       )}
       </>)}
+
+      {/* 공유 미리보기 모달 */}
+      {previewUrl && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-end gap-3 p-4"
+          style={{ backgroundColor: "rgba(0,0,0,0.65)", backdropFilter: "blur(4px)" }}
+          onClick={() => setPreviewUrl(null)}
+        >
+          <div className="w-full max-w-sm flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewUrl} alt="공유 미리보기" className="w-full rounded-2xl shadow-xl" />
+            <button
+              onClick={() => confirmShare(previewUrl)}
+              className="w-full rounded-2xl bg-amber-400 py-4 font-bold text-stone-900 transition active:scale-95 hover:bg-amber-300"
+            >
+              이대로 공유하기
+            </button>
+            <button
+              onClick={() => setPreviewUrl(null)}
+              className="w-full py-2 text-sm text-white/70 transition hover:text-white"
+            >
+              취소
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
