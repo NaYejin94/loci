@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sl
       ...(stepReached && { stepReached }),
       ...(mode !== undefined && { mode }),
       ...(need !== undefined && { need }),
-      ...(worry !== undefined && { worry: screenWorry(worry).text }),
+      ...(worry !== undefined && { worry: screenWorry(worry).text || null }),
     },
   });
   if (updated.count === 0) return NextResponse.json({ error: "not found" }, { status: 404 });

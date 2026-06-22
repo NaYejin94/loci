@@ -1,27 +1,28 @@
-// One-time, IDEMPOTENT backfill: give every existing card a ledger entry that
-// accounts for its current cached Card.stamps, so the append-only ledger becomes
-// the source of truth without losing prototype data. Safe to re-run (skips cards
-// that already have ledger entries). Run against the target DB's DATABASE_URL.
+// IDEMPOTENT, RECONCILING backfill: make each card's ledger SUM(delta) equal its cached
+// Card.stamps by writing the GAP as a single "backfill" entry. Safe to re-run AND safe to
+// run after the ledger-writing route is already live (it reconciles the difference rather
+// than skipping cards that already have entries). Run against the target DB's DATABASE_URL.
 //   DATABASE_URL=... DIRECT_URL=... node packages/db/scripts/backfill-ledger.mjs
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 try {
   const cards = await prisma.card.findMany({ select: { id: true, cafeId: true, stamps: true } });
-  let created = 0;
-  let skipped = 0;
+  let reconciled = 0;
+  let consistent = 0;
   for (const c of cards) {
-    const existing = await prisma.ledgerEntry.count({ where: { cardId: c.id } });
-    if (existing > 0 || c.stamps <= 0) {
-      skipped++;
+    const agg = await prisma.ledgerEntry.aggregate({ where: { cardId: c.id }, _sum: { delta: true } });
+    const gap = c.stamps - (agg._sum.delta ?? 0);
+    if (gap === 0) {
+      consistent++;
       continue;
     }
     await prisma.ledgerEntry.create({
-      data: { cafeId: c.cafeId, cardId: c.id, kind: "STAMP", delta: c.stamps, reason: "backfill" },
+      data: { cafeId: c.cafeId, cardId: c.id, kind: "STAMP", delta: gap, reason: "backfill" },
     });
-    created++;
+    reconciled++;
   }
-  console.log(`backfill complete: created ${created}, skipped ${skipped} (of ${cards.length} cards)`);
+  console.log(`backfill complete: reconciled ${reconciled}, already-consistent ${consistent} (of ${cards.length} cards)`);
 } catch (e) {
   console.error("backfill failed:", e);
   process.exitCode = 1;

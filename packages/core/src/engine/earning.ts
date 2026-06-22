@@ -23,6 +23,8 @@ export const DEFAULT_CHECKIN_STAMPS = 1;
  */
 export function computeCheckinEarn(rules: readonly StampRule[]): EarnEffect {
   const checkin = rules.find((r) => r.type === "CHECKIN");
-  const stamps = checkin ? checkin.stamps : DEFAULT_CHECKIN_STAMPS;
-  return { stampDelta: stamps, reason: "earn:checkin" };
+  const raw = checkin ? checkin.stamps : DEFAULT_CHECKIN_STAMPS;
+  // Clamp: a malformed/negative rule value must never poison the balance.
+  const stampDelta = Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_CHECKIN_STAMPS;
+  return { stampDelta, reason: "earn:checkin" };
 }

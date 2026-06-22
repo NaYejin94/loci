@@ -21,4 +21,13 @@ describe("computeCheckinEarn", () => {
       ]).stampDelta,
     ).toBe(3);
   });
+
+  it("clamps a malformed or negative stamp value to the default", () => {
+    expect(computeCheckinEarn([{ type: "CHECKIN", stamps: Number.NaN }]).stampDelta).toBe(
+      DEFAULT_CHECKIN_STAMPS,
+    );
+    expect(computeCheckinEarn([{ type: "CHECKIN", stamps: -5 }]).stampDelta).toBe(
+      DEFAULT_CHECKIN_STAMPS,
+    );
+  });
 });

@@ -22,7 +22,9 @@ export type ScreenedWorry = {
 
 /** Screen a raw worry string: trim, cap length, redact emails + phone/long-digit runs. */
 export function screenWorry(raw: string | null | undefined): ScreenedWorry {
-  const capped = (raw ?? "").trim().slice(0, MAX_WORRY_LEN);
-  const text = capped.replace(EMAIL, "[removed]").replace(PHONE, "[removed]");
-  return { text, redacted: text !== capped };
+  // NFKC folds full-width digits (０１０ → 010) so the ASCII patterns can't be bypassed.
+  const normalized = (raw ?? "").normalize("NFKC").trim();
+  // Redact BEFORE capping, so PII straddling the length boundary can't slip through.
+  const redacted = normalized.replace(EMAIL, "[removed]").replace(PHONE, "[removed]");
+  return { text: redacted.slice(0, MAX_WORRY_LEN), redacted: redacted !== normalized };
 }

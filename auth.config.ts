@@ -20,7 +20,7 @@ export const authConfig = {
     session: ({ session, token }) => {
       if (session.user) {
         session.user.id = (token.userId as string) ?? "";
-        session.user.role = (token.role as string) ?? "STAFF";
+        session.user.role = (token.role as string) ?? ""; // absent role = unprivileged (fail closed)
         session.user.cafeId = (token.cafeId as string) ?? "";
       }
       return session;

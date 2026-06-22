@@ -31,4 +31,10 @@ describe("screenWorry", () => {
     expect(screenWorry(null)).toEqual({ text: "", redacted: false });
     expect(screenWorry(undefined)).toEqual({ text: "", redacted: false });
   });
+
+  it("normalizes full-width digits so a phone number can't bypass redaction", () => {
+    const r = screenWorry("내 번호 ０１０１２３４５６７８");
+    expect(r.text).toContain("[removed]");
+    expect(r.redacted).toBe(true);
+  });
 });
