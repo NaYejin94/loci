@@ -472,14 +472,19 @@ export default function NabiPage() {
       .then(async (d) => {
         setVisitId(d.visitId);
         const urlCard = new URLSearchParams(window.location.search).get("card");
-        if (urlCard) {
+        const storedCard = (() => { try { return localStorage.getItem("nabi_card"); } catch { return null; } })();
+        const cardToUse = urlCard || storedCard;
+        if (cardToUse) {
           try {
-            const cr = await fetch(`/api/card?code=${encodeURIComponent(urlCard)}&lang=${lang}`);
+            const cr = await fetch(`/api/card?code=${encodeURIComponent(cardToUse)}&lang=${lang}`);
             const cd = await cr.json();
             if (cd.found) {
               setCardCode(cd.code);
               setRecallGreeting(cd.greeting);
               if (cd.nickname) setNickname(cd.nickname);
+            } else {
+              // 저장된 카드가 유효하지 않으면 삭제
+              try { localStorage.removeItem("nabi_card"); } catch { /* ignore */ }
             }
           } catch { /* ignore */ }
         }
@@ -617,6 +622,7 @@ export default function NabiPage() {
       });
       if (!r.ok) throw new Error("result failed");
       const d: Result = await r.json();
+      try { localStorage.setItem("nabi_card", d.card.code); } catch { /* ignore */ }
       setResult(d);
       setStep("result");
     } catch {
