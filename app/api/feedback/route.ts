@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@loci/db";
 
 // 체험 종료 신호: 공유 탭, 1탭 평점, 자유 의견.
 export async function POST(req: NextRequest) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@loci/db";
 
 // 카운터 대기열: 결과까지 도달했으나 아직 라벨을 출력하지 않은 방문.
 export async function GET() {

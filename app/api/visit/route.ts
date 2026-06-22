@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@loci/db";
 import { getCafe } from "@/lib/cafe";
 
 // QR 진입 시 방문 1건 생성 (퍼널의 "QR 찍은 손님").

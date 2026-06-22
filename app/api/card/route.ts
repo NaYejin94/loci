@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@loci/db";
 import { asLang, t } from "@/lib/i18n";
 import { getCafe } from "@/lib/cafe";
 import { getActivePersona } from "@/lib/personas";

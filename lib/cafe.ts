@@ -1,6 +1,6 @@
-import { prisma } from "./db";
+import { prisma } from "@loci/db";
 import { CAFE } from "./flow";
-import type { Cafe } from "@prisma/client";
+import type { Cafe } from "@loci/db";
 
 // 단일 카페 보장 (시드 단계 없이 첫 호출에서 생성).
 // 결과를 메모이즈해 매 요청마다 upsert 왕복하지 않도록 한다 (장기 실행 서버 기준).

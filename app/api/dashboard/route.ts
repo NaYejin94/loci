@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@loci/db";
 import { getCafe } from "@/lib/cafe";
 
 // 사장님 화면 — 오늘의 퍼널.

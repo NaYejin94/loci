@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { Prisma } from "@loci/db";
+import { prisma } from "@loci/db";
 import { getCafe } from "@/lib/cafe";
 import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
 import { rateLimitOk } from "@/lib/ratelimit";
+import { formatCardCode, formatCouponCode } from "@loci/core";
 
 // 신규 카드 번호 충돌(동시성) 시 트랜잭션을 다시 시도하는 최대 횟수.
 // count+1 방식은 한 라운드에 하나씩만 통과하므로, 동시 신규 발급 수보다 넉넉히 둔다.
@@ -16,7 +17,7 @@ const MAX_CHECKOUT_ATTEMPTS = 12;
 // 트랜잭션 클라이언트로 count → 충돌 시 호출부가 재계산해 재시도한다.
 async function nextCardCode(tx: Prisma.TransactionClient, cafeId: string) {
   const n = await tx.card.count({ where: { cafeId } });
-  return `NABI-${String(n + 1).padStart(4, "0")}`;
+  return formatCardCode(n + 1);
 }
 
 export async function POST(req: NextRequest) {
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
             isNew = true;
           }
 
-          const coupon = `BRW-${c.code.slice(-4)}-${visitId.slice(-4).toUpperCase()}`;
+          const coupon = formatCouponCode(c.code, visitId);
           await tx.coupon.create({
             data: { code: coupon, cafeId: cafe.id, cardId: c.id, label: s.coupon },
           });

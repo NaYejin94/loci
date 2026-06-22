@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { prisma } from "@loci/db";
 
 // 재방문 손님의 "기억" — DB에 이미 쌓인 사실만 읽어 요약한다.
 // 절대 worry(손님이 적은 고민 텍스트)는 담지 않는다 (개인정보/민감정보 회피).
