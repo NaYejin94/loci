@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@loci/db";
 import { asLang, t } from "@/lib/i18n";
-import { getCafe } from "@/lib/cafe";
+import { resolveCafe } from "@/lib/cafe";
 import { getActivePersona } from "@/lib/personas";
 import { getCustomerMemory } from "@/lib/memory";
 import { generateGreeting } from "@/lib/ai";
@@ -9,7 +9,8 @@ import { seasonLabel } from "@/lib/season";
 import { rateLimitOk } from "@/lib/ratelimit";
 
 // 재방문: 번호 입력 → 나비가 "기억하는" 개인 인사 + 도장 현황.
-export async function GET(req: NextRequest) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   if (!(await rateLimitOk(req, "card"))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
       visitCount: card.visitCount,
       lastSeenAt: card.lastSeenAt,
     });
-    const cafe = await getCafe();
+    const cafe = await resolveCafe(slug);
     const season = seasonLabel(cafe.themeKey, lang); // 사장이 테마를 설정했을 때만 시즌 언급
     greeting = await generateGreeting(persona, memory, season, num, lang);
   } catch (e) {

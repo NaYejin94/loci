@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import { useLang } from "@/components/Lang";
 import { MODE_KEYS, NEED_KEYS, DRINK_KEYS } from "@/lib/flow";
 import type { Strings } from "@/lib/i18n";
@@ -367,6 +368,7 @@ function Question({
 ══════════════════════════════════════════ */
 export default function NabiPage() {
   const { lang, s } = useLang();
+  const slug = useParams<{ slug: string }>().slug;
   const [step, setStep] = useState<Step>("boot");
   const [visitId, setVisitId] = useState<string | null>(null);
   const [nickname, setNickname] = useState("");
@@ -467,7 +469,7 @@ export default function NabiPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    fetch("/api/visit", { method: "POST" })
+    fetch(`/c/${slug}/api/visit`, { method: "POST" })
       .then((r) => { if (!r.ok) throw new Error("visit failed"); return r.json(); })
       .then(async (d) => {
         setVisitId(d.visitId);
@@ -476,7 +478,7 @@ export default function NabiPage() {
         const cardToUse = urlCard || storedCard;
         if (cardToUse) {
           try {
-            const cr = await fetch(`/api/card?code=${encodeURIComponent(cardToUse)}&lang=${lang}`);
+            const cr = await fetch(`/c/${slug}/api/card?code=${encodeURIComponent(cardToUse)}&lang=${lang}`);
             const cd = await cr.json();
             if (cd.found) {
               setCardCode(cd.code);
@@ -504,7 +506,7 @@ export default function NabiPage() {
 
   const patch = (data: Record<string, unknown>) => {
     if (!visitId) return;
-    fetch("/api/visit", {
+    fetch(`/c/${slug}/api/visit`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ visitId, ...data }),
@@ -515,7 +517,7 @@ export default function NabiPage() {
   // 첫 질문(drink)은 즉시 정적 문구로 띄우되, lead-in이 도착하고 아직 그 질문에 머물러 있으면
   // 캐릭터 lead-in으로 교체한다 (이미 다음 단계로 넘어갔으면 그대로 둔다).
   function fetchLeadIns() {
-    fetch("/api/flow-intro", {
+    fetch(`/c/${slug}/api/flow-intro`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ nickname, cardCode, lang }),
@@ -581,7 +583,7 @@ export default function NabiPage() {
 
   async function lookupCard(code: string) {
     const r = await fetch(
-      `/api/card?code=${encodeURIComponent(code)}&lang=${lang}`
+      `/c/${slug}/api/card?code=${encodeURIComponent(code)}&lang=${lang}`
     );
     const d = await r.json();
     if (d.found) {
@@ -606,7 +608,7 @@ export default function NabiPage() {
     setStep("generating");
     patch({ worry: worryText, stepReached: "worry" });
     try {
-      const r = await fetch("/api/result", {
+      const r = await fetch(`/c/${slug}/api/result`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -1098,6 +1100,7 @@ function ResultView({
   need: string;
   worry: string;
 }) {
+  const slug = useParams<{ slug: string }>().slug;
   const [shared, setShared] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -1117,7 +1120,7 @@ function ResultView({
   }, []);
 
   const feedback = (data: Record<string, unknown>) =>
-    fetch("/api/feedback", {
+    fetch(`/c/${slug}/api/feedback`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ visitId, ...data }),
@@ -1169,7 +1172,7 @@ function ResultView({
   }
 
   async function saveCardUrl() {
-    const url = `${window.location.origin}/nabi?card=${encodeURIComponent(result.card.code)}`;
+    const url = `${window.location.origin}/c/${slug}/nabi?card=${encodeURIComponent(result.card.code)}`;
     if (navigator.share) {
       try {
         await navigator.share({

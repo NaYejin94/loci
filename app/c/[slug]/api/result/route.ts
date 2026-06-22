@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@loci/db";
 import { prisma } from "@loci/db";
-import { getCafe } from "@/lib/cafe";
+import { resolveCafe } from "@/lib/cafe";
 import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
@@ -20,7 +20,8 @@ async function nextCardCode(tx: Prisma.TransactionClient, cafeId: string) {
   return formatCardCode(n + 1);
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   if (!(await rateLimitOk(req, "result"))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const cafe = await getCafe();
+    const cafe = await resolveCafe(slug);
     const drinkLabel = s.drinks[drink ?? "etc"] || s.drinks.etc;
 
     // 1) 오늘의 한 잔 생성 — 활성 캐릭터(persona)로 (Gemini 또는 폴백).

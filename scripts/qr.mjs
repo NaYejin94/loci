@@ -1,5 +1,5 @@
 // 테이블용 QR 생성: node scripts/qr.mjs <URL>
-// 예: node scripts/qr.mjs https://nabi.vercel.app/nabi
+// 예: node scripts/qr.mjs https://nabi.vercel.app/c/<slug>/nabi
 import QRCode from "qrcode";
 
 const url = process.argv[2];
