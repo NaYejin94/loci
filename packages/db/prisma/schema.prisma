@@ -17,9 +17,11 @@ model Cafe {
   themeKey  String   @default("default") // 주차별 테마
   createdAt DateTime @default(now())
 
-  cards   Card[]
-  visits  Visit[]
-  coupons Coupon[]
+  cards        Card[]
+  visits       Visit[]
+  coupons      Coupon[]
+  earningRules EarningRule[]
+  ledger       LedgerEntry[]
 }
 
 // No-signup membership. `code` is the NABI-0142 the customer remembers.
@@ -36,6 +38,7 @@ model Card {
 
   visits  Visit[]
   coupons Coupon[]
+  ledger  LedgerEntry[]
 
   // Card numbers (NABI-####) are minted per-café, so `code` is unique within a
   // café — not globally. This lets every tenant start its own NABI-0001 sequence.
@@ -76,4 +79,41 @@ model Coupon {
   label      String // "브라우니 10% 할인"
   issuedAt   DateTime  @default(now())
   redeemedAt DateTime?
+}
+
+// ── Loyalty engine (P0-d): rules are data; balances derive from an append-only ledger ──
+
+enum EarnType {
+  CHECKIN // one earn per visit/scan
+}
+
+// Per-café earning rule. `config` holds the typed payload, e.g. { "stamps": 1 }.
+// The engine reads active rules instead of hardcoding the mechanic.
+model EarningRule {
+  id        String   @id @default(cuid())
+  cafeId    String
+  cafe      Cafe     @relation(fields: [cafeId], references: [id])
+  type      EarnType
+  active    Boolean  @default(true)
+  config    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([cafeId, active])
+}
+
+// Append-only source of truth for stamp/point movements. Card.stamps is a cached
+// balance, reconcilable as SUM(delta) over a card's entries.
+model LedgerEntry {
+  id        String   @id @default(cuid())
+  cafeId    String
+  cafe      Cafe     @relation(fields: [cafeId], references: [id])
+  cardId    String
+  card      Card     @relation(fields: [cardId], references: [id])
+  kind      String   @default("STAMP") // STAMP | POINTS (enum later)
+  delta     Int
+  reason    String // "earn:checkin" | "backfill" | ...
+  visitId   String?
+  createdAt DateTime @default(now())
+
+  @@index([cafeId, cardId, createdAt])
 }

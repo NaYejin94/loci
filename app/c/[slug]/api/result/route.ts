@@ -5,7 +5,7 @@ import { generateCup } from "@/lib/ai";
 import { getActivePersona } from "@/lib/personas";
 import { t, asLang } from "@/lib/i18n";
 import { rateLimitOk } from "@/lib/ratelimit";
-import { formatCardCode, formatCouponCode } from "@loci/core";
+import { formatCardCode, formatCouponCode, computeCheckinEarn, type StampRule } from "@loci/core";
 
 // 신규 카드 번호 충돌(동시성) 시 트랜잭션을 다시 시도하는 최대 횟수.
 // count+1 방식은 한 라운드에 하나씩만 통과하므로, 동시 신규 발급 수보다 넉넉히 둔다.
@@ -51,6 +51,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     const cafe = await resolveCafe(slug);
     const drinkLabel = s.drinks[drink ?? "etc"] || s.drinks.etc;
 
+    // Loyalty as data: read the café's active stamp rules; the engine maps them to an
+    // effect. Falls back to +1 stamp when none are configured, so behavior is unchanged.
+    const stampRules: StampRule[] = (
+      await prisma.earningRule.findMany({
+        where: { cafeId: cafe.id, active: true, type: "CHECKIN" },
+      })
+    ).map((r) => ({
+      type: "CHECKIN" as const,
+      stamps: Number((r.config as unknown as { stamps?: number } | null)?.stamps ?? 1),
+    }));
+    const earn = computeCheckinEarn(stampRules);
+
     // 1) 오늘의 한 잔 생성 — 활성 캐릭터(persona)로 (Gemini 또는 폴백).
     //    MVP: 기본 캐릭터(고양이). 나중에 카페/DB의 personaKey를 여기로 넘기면 캐릭터가 바뀐다.
     const persona = getActivePersona();
@@ -79,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
             c = await tx.card.update({
               where: { id: existing.id },
               data: {
-                stamps: { increment: 1 },
+                stamps: { increment: earn.stampDelta },
                 visitCount: { increment: 1 },
                 lastSeenAt: new Date(),
                 nickname: existing.nickname ?? nickname, // 이름 없던 옛 카드 채우기
@@ -88,7 +100,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           } else {
             const code = await nextCardCode(tx, cafe.id);
             c = await tx.card.create({
-              data: { code, nickname, cafeId: cafe.id, stamps: 1, visitCount: 1 },
+              data: { code, nickname, cafeId: cafe.id, stamps: earn.stampDelta, visitCount: 1 },
             });
             isNew = true;
           }
@@ -96,6 +108,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           const coupon = formatCouponCode(c.code, visitId);
           await tx.coupon.create({
             data: { code: coupon, cafeId: cafe.id, cardId: c.id, label: s.coupon },
+          });
+
+          // Append-only ledger entry — the source of truth for the stamp balance.
+          await tx.ledgerEntry.create({
+            data: { cafeId: cafe.id, cardId: c.id, kind: "STAMP", delta: earn.stampDelta, reason: earn.reason, visitId },
           });
 
           // Scope by cafeId so a foreign visitId can't be hijacked into this café's checkout.
