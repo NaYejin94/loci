@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     let memory = null;
     if (body.cardCode) {
       const card = await prisma.card.findUnique({
-        where: { code: String(body.cardCode).toUpperCase() },
+        where: { cafeId_code: { cafeId: cafe.id, code: String(body.cardCode).toUpperCase() } },
       });
       if (card) {
         memory = await getCustomerMemory({

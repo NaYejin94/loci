@@ -69,7 +69,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       try {
         checkout = await prisma.$transaction(async (tx) => {
           const existing = cardCode
-            ? await tx.card.findUnique({ where: { code: String(cardCode).toUpperCase() } })
+            ? await tx.card.findUnique({
+                where: { cafeId_code: { cafeId: cafe.id, code: String(cardCode).toUpperCase() } },
+              })
             : null;
 
           let c;

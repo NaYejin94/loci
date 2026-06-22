@@ -25,7 +25,7 @@ model Cafe {
 // No-signup membership. `code` is the NABI-0142 the customer remembers.
 model Card {
   id         String   @id @default(cuid())
-  code       String   @unique
+  code       String
   nickname   String? // 첫 방문 때 받은 이름 — 재방문 시 다시 안 묻기 위함
   cafeId     String
   cafe       Cafe     @relation(fields: [cafeId], references: [id])
@@ -36,6 +36,10 @@ model Card {
 
   visits  Visit[]
   coupons Coupon[]
+
+  // Card numbers (NABI-####) are minted per-café, so `code` is unique within a
+  // café — not globally. This lets every tenant start its own NABI-0001 sequence.
+  @@unique([cafeId, code])
 }
 
 // One row per QR scan. Powers the whole funnel + dashboard.

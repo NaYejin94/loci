@@ -18,7 +18,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const lang = asLang(req.nextUrl.searchParams.get("lang"));
   if (!code) return NextResponse.json({ error: "code 필요" }, { status: 400 });
 
-  const card = await prisma.card.findUnique({ where: { code } });
+  const cafe = await resolveCafe(slug);
+  const card = await prisma.card.findUnique({
+    where: { cafeId_code: { cafeId: cafe.id, code } },
+  });
   if (!card) return NextResponse.json({ found: false });
 
   const num = code.replace(/^NABI-/, "");
@@ -33,7 +36,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       visitCount: card.visitCount,
       lastSeenAt: card.lastSeenAt,
     });
-    const cafe = await resolveCafe(slug);
     const season = seasonLabel(cafe.themeKey, lang); // 사장이 테마를 설정했을 때만 시즌 언급
     greeting = await generateGreeting(persona, memory, season, num, lang);
   } catch (e) {
